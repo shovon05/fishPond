@@ -15,10 +15,13 @@ const SHORTCUTS = [
   { keys: ['A'], action: 'Attract koi to pointer' },
   { keys: ['Space', 'S'], action: 'Disturb water / scatter fish' },
   { keys: ['F'], action: 'Drop food pellets' },
+  { keys: ['B'], action: 'Drop floating cherry blossoms' },
+  { keys: ['1-5'], action: 'Quick atmosphere presets' },
   { keys: ['[', ']'], action: 'Decrease / increase fish count' },
   { keys: ['D'], action: 'Toggle spine skeleton' },
   { keys: ['P'], action: 'Pause / resume simulation' },
   { keys: ['H', 'Tab'], action: 'Toggle ambient view' },
+  { keys: ['Esc'], action: 'Deselect fish / close dialog' },
   { keys: [','], action: 'Toggle settings' },
 ];
 

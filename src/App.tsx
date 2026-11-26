@@ -2,14 +2,19 @@ import { useState, useEffect } from 'react';
 import { PondCanvas, type InteractionMode } from './components/PondCanvas';
 import { ControlDock } from './components/ControlDock';
 import { SettingsPanel } from './components/SettingsPanel';
-import { IdentityBadge, InteractionHint, AmbientRevealHint } from './components/HUD';
+import { KoiInspector } from './components/KoiInspector';
+import { IdentityBadge, AtmosphereQuickBar, InteractionHint, AmbientRevealHint } from './components/HUD';
 import { usePondStore } from './store/pondStore';
 import { pondAudio } from './utils/audio';
+import type { FishState, AtmospherePreset } from './types';
 import './App.css';
 
 export default function App() {
   const [interactionMode, setInteractionMode] = useState<InteractionMode>('attract');
+  const [selectedFish, setSelectedFish] = useState<FishState | null>(null);
+
   const toggleAmbientMode = usePondStore((s) => s.toggleAmbientMode);
+  const isAmbientMode = usePondStore((s) => s.isAmbientMode);
   const togglePause = usePondStore((s) => s.togglePause);
   const toggleSettingsPanel = usePondStore((s) => s.toggleSettingsPanel);
   const soundEnabled = usePondStore((s) => s.settings.soundEnabled);
@@ -47,6 +52,11 @@ export default function App() {
           // Hide / Show UI (Ambient mode)
           toggleAmbientMode();
           break;
+        case 'Escape':
+          if (selectedFish) {
+            setSelectedFish(null);
+          }
+          break;
         case 'd':
         case 'D':
           // Toggle procedural spine debug view
@@ -80,6 +90,10 @@ export default function App() {
         case 'F':
           setInteractionMode('feed');
           break;
+        case 'b':
+        case 'B':
+          setInteractionMode('blossom');
+          break;
         case 'p':
         case 'P':
           togglePause();
@@ -87,19 +101,54 @@ export default function App() {
         case ',':
           toggleSettingsPanel();
           break;
+        case '1':
+          updateSetting('atmosphere', 'dawn' as AtmospherePreset);
+          break;
+        case '2':
+          updateSetting('atmosphere', 'noon' as AtmospherePreset);
+          break;
+        case '3':
+          updateSetting('atmosphere', 'dusk' as AtmospherePreset);
+          break;
+        case '4':
+          updateSetting('atmosphere', 'night' as AtmospherePreset);
+          break;
+        case '5':
+          updateSetting('atmosphere', 'rain' as AtmospherePreset);
+          break;
       }
     };
 
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [togglePause, toggleAmbientMode, toggleSettingsPanel, fishCount, debugSpine, updateSetting, resetToDefaults]);
+  }, [
+    togglePause,
+    toggleAmbientMode,
+    toggleSettingsPanel,
+    fishCount,
+    debugSpine,
+    updateSetting,
+    resetToDefaults,
+    selectedFish,
+  ]);
 
   return (
     <div className="app" aria-label="Living Pond application">
-      <PondCanvas mode={interactionMode} />
+      <PondCanvas
+        mode={interactionMode}
+        selectedFishId={selectedFish?.id ?? null}
+        onFishSelected={setSelectedFish}
+      />
       <IdentityBadge />
+      <AtmosphereQuickBar />
       <InteractionHint />
       <AmbientRevealHint />
+      {!isAmbientMode && (
+        <KoiInspector
+          fish={selectedFish}
+          onClose={() => setSelectedFish(null)}
+        />
+      )}
       <ControlDock mode={interactionMode} onModeChange={setInteractionMode} />
       <SettingsPanel />
     </div>

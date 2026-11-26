@@ -1,18 +1,26 @@
-// usePond — hook running the pond simulation, minnows, and Three.js renderer loop
+// usePond — hook running the pond simulation, minnows, blossoms, and Three.js renderer loop
 
 import { useEffect, useRef, useCallback } from 'react';
 import { PondSimulation } from '../simulation/PondSimulation';
 import { PondRenderer } from '../rendering/PondRenderer';
 import { SimClock } from '../simulation/SimClock';
 import { usePondStore } from '../store/pondStore';
+import { pondAudio } from '../utils/audio';
+import type { FishState } from '../types';
 
 export interface PondInteractions {
   attractToPoint: (cssX: number, cssY: number) => void;
   scatter: (cssX: number, cssY: number) => void;
   feed: (cssX: number, cssY: number) => void;
+  dropBlossom: (cssX: number, cssY: number) => void;
+  selectFishAt: (cssX: number, cssY: number) => FishState | null;
 }
 
-export function usePond(canvasRef: React.RefObject<HTMLCanvasElement>): {
+export function usePond(
+  canvasRef: React.RefObject<HTMLCanvasElement>,
+  onFishSelected?: (fish: FishState | null) => void,
+  selectedFishId?: number | null
+): {
   interactions: PondInteractions;
   webglAvailable: boolean;
 } {
@@ -36,6 +44,9 @@ export function usePond(canvasRef: React.RefObject<HTMLCanvasElement>): {
 
     const s = new PondSimulation(42);
     s.init(settings.fishCount, settings.minnowCount);
+    s.onNibble = () => {
+      pondAudio.playNibble();
+    };
     sim.current = s;
 
     const r = new PondRenderer(canvas);
@@ -72,6 +83,7 @@ export function usePond(canvasRef: React.RefObject<HTMLCanvasElement>): {
       r.syncMinnows(s.minnows);
       r.syncRipples(s.ripples);
       r.syncFood(s.food);
+      r.syncBlossoms(s.blossoms);
       r.render(now);
     };
     rafId.current = requestAnimationFrame(loop);
@@ -98,6 +110,14 @@ export function usePond(canvasRef: React.RefObject<HTMLCanvasElement>): {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvasRef]);
+
+  // Sync selected fish ID
+  useEffect(() => {
+    renderer.current?.setSelectedFishId(selectedFishId ?? null);
+    if (sim.current) {
+      sim.current.selectedFishId = selectedFishId ?? null;
+    }
+  }, [selectedFishId]);
 
   // Fish count changes
   useEffect(() => {
@@ -135,6 +155,7 @@ export function usePond(canvasRef: React.RefObject<HTMLCanvasElement>): {
       if (!r || !s) return;
       const world = r.screenToWorld(cssX, cssY);
       s.attractToPoint(world, 3.2, 0.75, 6);
+      pondAudio.playDrop(390, 0.85);
     }, []),
 
     scatter: useCallback((cssX: number, cssY: number) => {
@@ -143,6 +164,7 @@ export function usePond(canvasRef: React.RefObject<HTMLCanvasElement>): {
       if (!r || !s) return;
       const world = r.screenToWorld(cssX, cssY);
       s.scatter(world);
+      pondAudio.playSplash(1.1);
     }, []),
 
     feed: useCallback((cssX: number, cssY: number) => {
@@ -151,7 +173,29 @@ export function usePond(canvasRef: React.RefObject<HTMLCanvasElement>): {
       if (!r || !s) return;
       const world = r.screenToWorld(cssX, cssY);
       s.feed(world);
+      pondAudio.playDrop(520, 1.0);
     }, []),
+
+    dropBlossom: useCallback((cssX: number, cssY: number) => {
+      const r = renderer.current;
+      const s = sim.current;
+      if (!r || !s) return;
+      const world = r.screenToWorld(cssX, cssY);
+      s.dropBlossom(world);
+      pondAudio.playDrop(440, 0.75);
+    }, []),
+
+    selectFishAt: useCallback((cssX: number, cssY: number) => {
+      const r = renderer.current;
+      const s = sim.current;
+      if (!r || !s) return null;
+      const world = r.screenToWorld(cssX, cssY);
+      const clicked = s.getFishAt(world, 0.16);
+      if (onFishSelected) {
+        onFishSelected(clicked);
+      }
+      return clicked;
+    }, [onFishSelected]),
   };
 
   return {

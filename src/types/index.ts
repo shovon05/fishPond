@@ -5,7 +5,7 @@ export interface Vec2 {
   y: number;
 }
 
-export type FishMotionState = 'cruise' | 'glide' | 'turn' | 'burst' | 'hover' | 'investigate';
+export type FishMotionState = 'cruise' | 'glide' | 'turn' | 'burst' | 'hover' | 'investigate' | 'feed';
 
 export interface FishTarget {
   position: Vec2;
@@ -60,7 +60,7 @@ export interface RippleState {
   opacity: number;
   birthTime: number;
   lifetime: number;
-  type: 'tap' | 'fish' | 'rain' | 'food';
+  type: 'tap' | 'fish' | 'rain' | 'food' | 'blossom';
 }
 
 export interface FoodParticle {
@@ -73,7 +73,79 @@ export interface FoodParticle {
   eaten: boolean;
 }
 
+export interface BlossomParticle {
+  id: number;
+  position: Vec2;
+  velocity: Vec2;
+  rotation: number;
+  rotationSpeed: number;
+  scale: number;
+  color: number;
+  birthTime: number;
+  lifetime: number;
+}
+
 export type AtmospherePreset = 'dawn' | 'noon' | 'dusk' | 'night' | 'rain';
+
+export interface KoiVarietyInfo {
+  name: string;
+  kanji: string;
+  romaji: string;
+  description: string;
+  baseColor: number;
+  accentColor: number;
+}
+
+export const KOI_VARIETIES: KoiVarietyInfo[] = [
+  {
+    name: 'Kohaku',
+    kanji: '紅白',
+    romaji: 'Kōhaku',
+    description: 'White body with radiant vermilion Hi patterns. The grand matriarch of koi.',
+    baseColor: 0xfffcf7,
+    accentColor: 0xd62828,
+  },
+  {
+    name: 'Showa',
+    kanji: '昭和三色',
+    romaji: 'Shōwa Sanshoku',
+    description: 'Jet black sumi base wrapped in crimson and snow white markings.',
+    baseColor: 0x1a1a1a,
+    accentColor: 0xcc2900,
+  },
+  {
+    name: 'Yamabuki',
+    kanji: '山吹黄金',
+    romaji: 'Yamabuki Ōgon',
+    description: 'Lustrous, pure metallic gold scales that shimmer in sunlit water.',
+    baseColor: 0xf9a825,
+    accentColor: 0xffd54f,
+  },
+  {
+    name: 'Shiro Utsuri',
+    kanji: '白写り',
+    romaji: 'Shiro Utsuri',
+    description: 'Striking black and white checkerboard patterns with deep ink contrast.',
+    baseColor: 0xffffff,
+    accentColor: 0x111113,
+  },
+  {
+    name: 'Asagi',
+    kanji: '浅黄',
+    romaji: 'Asagi',
+    description: 'Ancient lineage with pale indigo diamond net scales and vermilion fins.',
+    baseColor: 0x546e7a,
+    accentColor: 0xd84315,
+  },
+  {
+    name: 'Tancho',
+    kanji: '丹頂',
+    romaji: 'Tanchō',
+    description: 'Pure pristine white body with a solitary, perfect round crimson sun on the crown.',
+    baseColor: 0xfafafa,
+    accentColor: 0xcc1100,
+  },
+];
 
 export interface PondSettings {
   fishCount: number;

@@ -2,6 +2,34 @@
 
 All notable changes to **Living Pond** are documented in this file.
 
+## [1.2.0] - Sculpted 3D Koi, Koi Inspector, Floating Blossoms & Procedural Synthesizer
+
+### Added
+- **Sculpted 3D Volumetric Koi:**
+  - 3-strip cross-section per spine segment with elevated dorsal ridge geometry and smoothed cylindrical surface normals.
+  - Realistic glossy black spherical eyes with specular cornea reflections.
+  - Delicate translucent dorsal ridge fin and double-lobed fan tail.
+  - Fluttering pectoral fins banking during directional turns.
+  - Specular wet-skin sheen reflecting sunlight and caustics.
+  - Dynamic depth-attenuated ground shadows that scale and blur as fish dive deeper.
+- **Interactive Koi Inspector:**
+  - Click on any koi fish to focus and inspect its specimen card.
+  - Displays authentic Japanese variety Kanji (紅白, 昭和三色, 山吹黄金, 白写り, 浅黄, 丹頂) and Romaji.
+  - Live biometric telemetry: length in cm, swimming velocity in cm/s, swimming depth zone, and motion intention description.
+  - Subtle glowing celadon water aura tracking the selected fish.
+- **Floating Cherry Blossom Petals (*Sakura* / *Momiji*):**
+  - New Blossom interaction mode (`B`) to drop delicate floating petals.
+  - Petals drift naturally along organic water currents and scatter gently when fish swim beneath them.
+- **Zero-Dependency Procedural Audio Synthesizer:**
+  - Resonant water droplet/bubble frequency sweep synthesizer on water touches and feeding.
+  - Filtered water disturbance splash on fish scatter.
+  - Gentle surface pop/nibble sound when koi consume food pellets.
+  - Quick-access sound toggle directly in the control dock.
+- **Atmosphere Quick Bar:**
+  - One-tap atmosphere badges in the top HUD: Dawn (曙), Noon (昼), Dusk (夕), Night (夜), Rain (雨) with keyboard shortcuts `1`–`5`.
+- **Zero-Allocation Ripple Performance:**
+  - Replaced per-frame geometry creation with transformed unit ring geometry, eliminating GC overhead.
+
 ## [1.1.0] - Frontend Design & Aesthetic Polish
 
 ### Refined
