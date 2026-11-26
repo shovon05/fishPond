@@ -49,4 +49,11 @@ describe('SimClock', () => {
     const steps2 = clock.tick(100 + 1 / 60 + 1e-6);
     expect(steps2).toBe(1);
   });
+
+  it('treats redundant resume() calls as no-op when already running', () => {
+    const clock = new SimClock(1 / 60);
+    clock.tick(0);
+    clock.resume();
+    expect(clock.tick(1 / 60 + 1e-6)).toBe(1);
+  });
 });

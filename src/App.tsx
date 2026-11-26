@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { PondCanvas, type InteractionMode } from './components/PondCanvas';
 import { ControlDock } from './components/ControlDock';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -12,6 +12,11 @@ import './App.css';
 export default function App() {
   const [interactionMode, setInteractionMode] = useState<InteractionMode>('attract');
   const [selectedFish, setSelectedFish] = useState<FishState | null>(null);
+  const beckonRef = useRef<((fishId: number) => void) | null>(null);
+
+  const registerBeckon = useCallback((fn: (fishId: number) => void) => {
+    beckonRef.current = fn;
+  }, []);
 
   const toggleAmbientMode = usePondStore((s) => s.toggleAmbientMode);
   const isAmbientMode = usePondStore((s) => s.isAmbientMode);
@@ -19,19 +24,20 @@ export default function App() {
   const toggleSettingsPanel = usePondStore((s) => s.toggleSettingsPanel);
   const soundEnabled = usePondStore((s) => s.settings.soundEnabled);
   const soundVolume = usePondStore((s) => s.settings.soundVolume);
+  const hasUserGesture = usePondStore((s) => s.hasUserGesture);
   const fishCount = usePondStore((s) => s.settings.fishCount);
   const debugSpine = usePondStore((s) => s.settings.debugSpine);
   const updateSetting = usePondStore((s) => s.updateSetting);
   const resetToDefaults = usePondStore((s) => s.resetToDefaults);
 
-  // Sound sync
+  // Sound sync (also re-attempts resume cleanly after first user gesture)
   useEffect(() => {
     if (soundEnabled) {
       pondAudio.start(soundVolume);
     } else {
       pondAudio.stop();
     }
-  }, [soundEnabled, soundVolume]);
+  }, [soundEnabled, soundVolume, hasUserGesture]);
 
   // Keyboard shortcuts matching Nagomi conventions + Living Pond
   useEffect(() => {
@@ -138,6 +144,7 @@ export default function App() {
         mode={interactionMode}
         selectedFishId={selectedFish?.id ?? null}
         onFishSelected={setSelectedFish}
+        onRegisterBeckon={registerBeckon}
       />
       <IdentityBadge />
       <AtmosphereQuickBar />
@@ -147,6 +154,7 @@ export default function App() {
         <KoiInspector
           fish={selectedFish}
           onClose={() => setSelectedFish(null)}
+          onBeckon={(id) => beckonRef.current?.(id)}
         />
       )}
       <ControlDock mode={interactionMode} onModeChange={setInteractionMode} />

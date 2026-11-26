@@ -25,6 +25,7 @@ export class SimClock {
     let elapsed = now - this.lastTime;
     this.lastTime = now;
 
+    if (elapsed < 0) elapsed = 0;
     // Clamp large jumps (tab was hidden, device asleep)
     if (elapsed > this.maxAccumulated) elapsed = this.maxAccumulated;
 
@@ -41,11 +42,17 @@ export class SimClock {
     return this.fixedDt;
   }
 
+  get isPaused(): boolean {
+    return this.paused;
+  }
+
   pause(): void {
+    if (this.paused) return;
     this.paused = true;
   }
 
   resume(): void {
+    if (!this.paused) return;
     this.paused = false;
     this.lastTime = -1; // reset so the next tick doesn't jump
   }

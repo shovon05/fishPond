@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  steerBoundary, steerSeparation, steerAlignment, steerCohesion,
+  steerBoundary, steerSeparation, steerAlignment, steerCohesion, computeSteering,
 } from '../simulation/steering';
 import { createFish } from '../simulation/fishFactory';
 import { DEFAULT_SIM_CONFIG } from '../types';
@@ -89,6 +89,27 @@ describe('steering', () => {
       fish2.id = 2;
       const force = steerCohesion(fish0, [fish0, fish1, fish2], cfg);
       expect(force.x).toBeGreaterThan(0);
+    });
+  });
+
+  describe('computeSteering simTime expiration', () => {
+    it('steers toward active target based on simTime, not wall clock', () => {
+      const fish = makeFishAt(0, 0);
+      fish.heading = 0;
+      fish.velocity = { x: 0.12, y: 0 };
+      fish.target = {
+        position: { x: 0, y: 0.5 },
+        type: 'food',
+        strength: 4.0,
+        expiresAt: 15,
+      };
+      const result = computeSteering(fish, [fish], cfg, 1 / 60, 0.5, 10);
+      expect(result.desiredHeading).toBeGreaterThan(0);
+      expect(fish.target).toBeDefined();
+
+      // Now expire target at simTime = 16
+      computeSteering(fish, [fish], cfg, 1 / 60, 0.5, 16);
+      expect(fish.target).toBeUndefined();
     });
   });
 });

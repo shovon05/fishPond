@@ -5,8 +5,14 @@ import { seededRandom } from '../utils/math';
 
 const SPINE_COUNT = 16;
 
-function makeSpine(pos: Vec2): Vec2[] {
-  return Array.from({ length: SPINE_COUNT }, () => ({ x: pos.x, y: pos.y }));
+function makeSpine(pos: Vec2, heading: number, bodyLength: number, size: number): Vec2[] {
+  const segLen = (bodyLength * size) / (SPINE_COUNT - 1);
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  return Array.from({ length: SPINE_COUNT }, (_, i) => ({
+    x: pos.x - cos * segLen * i,
+    y: pos.y - sin * segLen * i,
+  }));
 }
 
 export function createFish(id: number, pos: Vec2, globalSeed: number): FishState {
@@ -15,18 +21,18 @@ export function createFish(id: number, pos: Vec2, globalSeed: number): FishState
 
   const personalitySeed = (globalSeed + id * 2654435761) >>> 0;
 
-  // Authentic Nagomi-scale koi proportions
-  const size = 0.95 + r() * 0.45;           // 0.95–1.40
-  const bodyLength = 0.28 + r() * 0.1;     // Large, magnificent koi visible across the pond
-  const bodyWidth = bodyLength * (0.24 + r() * 0.05);
-  const preferredSpeed = 0.07 + r() * 0.07;
-  const turnResponsiveness = 0.5 + r() * 0.5;
-  const depth = 0.05 + r() * 0.55;
+  // Graceful Nagomi-scale koi proportions
+  const size = 0.85 + r() * 0.35;           // 0.85–1.20
+  const bodyLength = 0.21 + r() * 0.07;     // Balanced, graceful koi length
+  const bodyWidth = bodyLength * (0.20 + r() * 0.04);
+  const preferredSpeed = 0.08 + r() * 0.06;
+  const turnResponsiveness = 0.55 + r() * 0.45;
+  const depth = 0.08 + r() * 0.52;
   const colorPalette = Math.floor(r() * 6);  // 0–5 (Kohaku, Showa, Yamabuki, Shiro, Asagi, Tancho)
   const patchSeed = (r() * 0xffffffff) >>> 0;
 
   const heading = r() * Math.PI * 2;
-  const speed = preferredSpeed * (0.8 + r() * 0.4);
+  const speed = preferredSpeed * (0.85 + r() * 0.35);
 
   return {
     id,
@@ -44,12 +50,12 @@ export function createFish(id: number, pos: Vec2, globalSeed: number): FishState
     wanderPhase: r() * Math.PI * 2,
     personalitySeed,
     motionState: 'cruise',
-    stateTimer: r() * 3,
+    stateTimer: 1 + r() * 3,
     target: undefined,
-    spine: makeSpine(pos),
+    spine: makeSpine(pos, heading, bodyLength, size),
     spineAngles: new Array(SPINE_COUNT).fill(heading),
     tailPhase: r() * Math.PI * 2,
-    tailAmplitude: 0.035 + r() * 0.02,
+    tailAmplitude: 0.08 + r() * 0.04,
     colorPalette,
     patchSeed,
     bodyLength,
@@ -62,12 +68,12 @@ export function createFish(id: number, pos: Vec2, globalSeed: number): FishState
 export function createSchool(count: number, seed: number): FishState[] {
   const rng = seededRandom(seed);
   const fish: FishState[] = [];
-  const halfW = 0.8;
-  const halfH = 0.8;
+  const halfW = 1.15;
+  const halfH = 0.78;
 
   for (let i = 0; i < count; i++) {
-    const angle = rng() * Math.PI * 2;
-    const radius = 0.15 + rng() * 0.75;
+    const angle = (i / Math.max(1, count)) * Math.PI * 2 + (rng() - 0.5) * 0.6;
+    const radius = 0.25 + rng() * 0.7;
     const pos: Vec2 = {
       x: Math.cos(angle) * radius * halfW,
       y: Math.sin(angle) * radius * halfH,
@@ -83,9 +89,9 @@ export function createMinnows(count: number, seed: number): MinnowState[] {
   const minnows: MinnowState[] = [];
   for (let i = 0; i < count; i++) {
     const angle = rng() * Math.PI * 2;
-    const r = 0.1 + rng() * 0.7;
+    const r = 0.2 + rng() * 0.9;
     const heading = rng() * Math.PI * 2;
-    const speed = 0.12 + rng() * 0.1;
+    const speed = 0.14 + rng() * 0.08;
     minnows.push({
       id: i,
       position: { x: Math.cos(angle) * r, y: Math.sin(angle) * r },

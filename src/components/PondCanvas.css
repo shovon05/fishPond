@@ -8,6 +8,10 @@
   touch-action: none;
 }
 
+.pond-canvas-wrapper.cursor-koi {
+  cursor: pointer;
+}
+
 .pond-canvas {
   display: block;
   width: 100%;
@@ -23,24 +27,25 @@
   justify-content: center;
   gap: var(--space-md);
   background: linear-gradient(135deg, #04141e 0%, #0a2d3d 100%);
-  color: var(--color-text-muted);
+  color: var(--ui-text-muted);
   text-align: center;
   padding: var(--space-xl);
 }
 
 .webgl-fallback h2 {
-  color: var(--color-text);
-  font-size: var(--font-size-lg);
+  color: var(--ui-text-primary);
+  font-size: 18px;
   font-weight: 500;
 }
 
 .webgl-fallback p {
-  font-size: var(--font-size-sm);
-  max-width: 320px;
+  font-size: 13px;
+  max-width: 340px;
   line-height: 1.6;
 }
 
 .webgl-fallback .pond-icon {
   font-size: 48px;
-  opacity: 0.6;
+  color: var(--pond-celadon);
+  opacity: 0.7;
 }

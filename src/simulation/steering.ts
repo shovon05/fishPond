@@ -8,12 +8,12 @@ import {
 
 /** Wander: slowly evolving random heading change */
 export function steerWander(fish: FishState, dt: number, motionIntensity: number): Vec2 {
-  const circleRadius = 0.18;
-  const circleDistance = 0.1;
-  const jitter = 0.9 * motionIntensity;
+  const circleRadius = 0.22;
+  const circleDistance = 0.16;
+  const jitter = 1.15 * motionIntensity;
 
-  // Advance wander phase
-  fish.wanderPhase += (Math.random() - 0.5) * jitter * dt * 4;
+  // Advance wander phase smoothly
+  fish.wanderPhase += (Math.random() - 0.5) * jitter * dt * 3.8;
 
   const circleCenter: Vec2 = {
     x: fish.position.x + Math.cos(fish.heading) * circleDistance,
@@ -37,7 +37,6 @@ export function steerSeparation(fish: FishState, neighbours: FishState[], cfg: S
     const dSq = distSq(fish.position, other.position);
     if (dSq < radiusSq && dSq > 1e-9) {
       const diff = sub(fish.position, other.position);
-      // Weight by proximity (closer = stronger)
       const w = 1 - Math.sqrt(dSq) / cfg.separationRadius;
       steering = add(steering, scale(normalize(diff), w));
       count++;
@@ -85,12 +84,12 @@ export function steerCohesion(fish: FishState, neighbours: FishState[], cfg: Sim
   return sub(centroid, fish.position);
 }
 
-/** Boundary avoidance: steer away from pond edges */
+/** Boundary avoidance: steer gently away from pond edges */
 export function steerBoundary(fish: FishState, cfg: SimulationConfig): Vec2 {
   const margin = cfg.boundaryMargin;
   const hw = cfg.worldWidth / 2 - margin;
   const hh = cfg.worldHeight / 2 - margin;
-  let steering: Vec2 = { x: 0, y: 0 };
+  const steering: Vec2 = { x: 0, y: 0 };
 
   const { x, y } = fish.position;
 
@@ -119,21 +118,18 @@ export function steerSeek(fish: FishState, target: Vec2, arrivalRadius = 0.08): 
   const d = length(toTarget);
   if (d < 1e-6) return { x: 0, y: 0 };
 
-  // Slow down near target
   const speedFactor = d < arrivalRadius ? d / arrivalRadius : 1;
   const desired = scale(normalize(toTarget), speedFactor);
   return sub(desired, normalize(fish.velocity));
 }
 
 /** Orbit around a point (loosely circle rather than stack) */
-export function steerOrbit(fish: FishState, center: Vec2, orbitRadius = 0.15): Vec2 {
+export function steerOrbit(fish: FishState, center: Vec2, orbitRadius = 0.28): Vec2 {
   const toCenter = sub(center, fish.position);
   const d = length(toCenter);
   if (d < 1e-6) return { x: 0, y: 0 };
 
-  // Tangent: perpendicular to toCenter (counter-clockwise)
   const tangent: Vec2 = { x: -toCenter.y / d, y: toCenter.x / d };
-  // If too close, move outward; if too far, move inward
   const radialDesired = normalize(toCenter);
   const radialBlend = (d - orbitRadius) / orbitRadius;
   const desired = {
@@ -159,21 +155,20 @@ export function computeSteering(
   cfg: SimulationConfig,
   dt: number,
   motionIntensity: number,
+  simTime: number = 0,
 ): { desiredHeading: number; desiredSpeed: number } {
-  // Build weighted steering force
   let force: Vec2 = { x: 0, y: 0 };
 
   // Boundary (highest priority when near edge)
   const boundaryForce = steerBoundary(fish, cfg);
   force = add(force, scale(boundaryForce, cfg.boundaryWeight));
 
-  // Target seeking
+  // Target seeking using deterministic simulation clock
   if (fish.target) {
-    const now = performance.now() / 1000;
-    if (now < fish.target.expiresAt) {
+    if (simTime < fish.target.expiresAt) {
       let targetForce: Vec2;
       if (fish.target.type === 'orbit') {
-        targetForce = steerOrbit(fish, fish.target.position, 0.12);
+        targetForce = steerOrbit(fish, fish.target.position, 0.28);
       } else {
         targetForce = steerSeek(fish, fish.target.position);
       }
@@ -183,12 +178,12 @@ export function computeSteering(
     }
   }
 
-  // Social forces (only applied when no strong target)
+  // Social forces (always apply separation so koi never pile on top of each other)
+  const sep = steerSeparation(fish, neighbours, cfg);
+  force = add(force, scale(sep, cfg.separationWeight));
+
   const targetStrength = fish.target ? fish.target.strength : 0;
   if (targetStrength < 2) {
-    const sep = steerSeparation(fish, neighbours, cfg);
-    force = add(force, scale(sep, cfg.separationWeight));
-
     const ali = steerAlignment(fish, neighbours, cfg);
     force = add(force, scale(ali, cfg.alignmentWeight));
 
@@ -208,9 +203,31 @@ export function computeSteering(
   const desiredHeading =
     lengthSq(limited) > 1e-9 ? angleFromVec2(limited) : fish.heading;
 
-  // Speed: blend toward preferred with intensity
-  const baseSpeed = fish.preferredSpeed * (0.6 + motionIntensity * 0.8);
-  const desiredSpeed = clamp(baseSpeed, cfg.minSpeed, cfg.maxSpeed * motionIntensity + cfg.minSpeed);
+  // Motion-state cadence multiplier for natural burst-glide-hover feel
+  let stateMultiplier = 1.0;
+  switch (fish.motionState) {
+    case 'burst':
+      stateMultiplier = 1.95;
+      break;
+    case 'feed':
+      stateMultiplier = 1.4;
+      break;
+    case 'investigate':
+      stateMultiplier = 1.15;
+      break;
+    case 'glide':
+      stateMultiplier = 0.8;
+      break;
+    case 'hover':
+      stateMultiplier = 0.42;
+      break;
+    case 'turn':
+      stateMultiplier = 0.9;
+      break;
+  }
+
+  const baseSpeed = fish.preferredSpeed * stateMultiplier * (0.6 + motionIntensity * 0.85);
+  const desiredSpeed = clamp(baseSpeed, cfg.minSpeed, cfg.maxSpeed * (0.5 + motionIntensity * 0.5) + cfg.minSpeed);
 
   return { desiredHeading, desiredSpeed };
 }

@@ -17,9 +17,14 @@ describe('fishFactory', () => {
       expect(fish.depth).toBeGreaterThanOrEqual(0);
       expect(fish.depth).toBeLessThanOrEqual(1);
       expect(fish.colorPalette).toBeGreaterThanOrEqual(0);
-      expect(fish.colorPalette).toBeLessThanOrEqual(4);
+      expect(fish.colorPalette).toBeLessThanOrEqual(5);
       expect(fish.spine).toHaveLength(16);
       expect(fish.motionState).toBe('cruise');
+
+      const head = fish.spine[0];
+      const tail = fish.spine[fish.spine.length - 1];
+      const span = Math.hypot(head.x - tail.x, head.y - tail.y);
+      expect(span).toBeGreaterThan(0.05);
     });
 
     it('produces deterministic output for same seed', () => {

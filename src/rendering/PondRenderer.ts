@@ -1,68 +1,69 @@
-// Three.js renderer for Living Pond with high-fidelity 3D sculpted Koi meshes,
-// minnow schools, water caustics with chromatic shimmer, floating blossoms, and lotus flowers
+// Three.js renderer for Living Pond — Nagomi-grade procedural koi, organic water caustics,
+// botanical lily pads with lotus blooms, drifting blossoms, and soft underwater depth.
 
 import * as THREE from 'three';
 import type {
   FishState, MinnowState, RippleState, FoodParticle, BlossomParticle, AtmospherePreset,
+  PondSettings,
 } from '../types';
 import { SPINE_COUNT } from '../simulation/fishFactory';
 import { seededRandom } from '../utils/math';
 
 interface KoiStyle {
   name: string;
-  baseColor: number;
-  patternColor: number;
-  patternColor2?: number;
-  finColor: number;
-  roughness: number;
+  baseColor: string;
+  patternColor: string;
+  patternColor2?: string;
+  finColor: string;
+  shininess: number;
 }
 
 const KOI_STYLES: KoiStyle[] = [
   {
     name: 'Kohaku',
-    baseColor: 0xfffcf7,
-    patternColor: 0xd62828,
-    patternColor2: 0xf77f00,
-    finColor: 0xffffff,
-    roughness: 0.25,
+    baseColor: '#fbf7ef',
+    patternColor: '#d93122',
+    patternColor2: '#eb5c28',
+    finColor: '#fcf8f2',
+    shininess: 65,
   },
   {
     name: 'Showa',
-    baseColor: 0x181818,
-    patternColor: 0xcc2900,
-    patternColor2: 0xffffff,
-    finColor: 0x282828,
-    roughness: 0.3,
+    baseColor: '#1a1c20',
+    patternColor: '#d43020',
+    patternColor2: '#f6f3ec',
+    finColor: '#2c3038',
+    shininess: 55,
   },
   {
     name: 'Yamabuki',
-    baseColor: 0xf9a825,
-    patternColor: 0xffd54f,
-    patternColor2: 0xff8f00,
-    finColor: 0xffe082,
-    roughness: 0.18,
+    baseColor: '#f2ac24',
+    patternColor: '#ffd966',
+    patternColor2: '#de8314',
+    finColor: '#ffe08a',
+    shininess: 85,
   },
   {
     name: 'Shiro Utsuri',
-    baseColor: 0xffffff,
-    patternColor: 0x111113,
-    finColor: 0xf0f0f0,
-    roughness: 0.28,
+    baseColor: '#f7f5f0',
+    patternColor: '#17191d',
+    finColor: '#f0eee8',
+    shininess: 60,
   },
   {
     name: 'Asagi',
-    baseColor: 0x546e7a,
-    patternColor: 0x37474f,
-    patternColor2: 0xd84315,
-    finColor: 0xff7043,
-    roughness: 0.32,
+    baseColor: '#567382',
+    patternColor: '#364d59',
+    patternColor2: '#e25c2d',
+    finColor: '#f0784d',
+    shininess: 55,
   },
   {
     name: 'Tancho',
-    baseColor: 0xfafafa,
-    patternColor: 0xcc1100,
-    finColor: 0xffffff,
-    roughness: 0.22,
+    baseColor: '#fcfaf5',
+    patternColor: '#d62222',
+    finColor: '#fcfaf5',
+    shininess: 70,
   },
 ];
 
@@ -77,54 +78,54 @@ const ATMOSPHERE: Record<AtmospherePreset, {
   causticIntensity: number;
 }> = {
   noon: {
-    waterDeep: 0x06282d,
-    waterShallow: 0x0f5b66,
-    ambientColor: 0xb8e2f2,
-    ambientIntensity: 0.95,
-    sunColor: 0xfffaf0,
-    sunIntensity: 1.45,
-    causticColor: 0x8fe3ff,
-    causticIntensity: 0.28,
+    waterDeep: 0x05242b,
+    waterShallow: 0x115862,
+    ambientColor: 0xc2e6f2,
+    ambientIntensity: 0.92,
+    sunColor: 0xfff8eb,
+    sunIntensity: 1.35,
+    causticColor: 0x9de8f5,
+    causticIntensity: 0.11,
   },
   dawn: {
-    waterDeep: 0x0d1b2a,
-    waterShallow: 0x1b4965,
-    ambientColor: 0xffcfd2,
-    ambientIntensity: 0.82,
-    sunColor: 0xffb703,
-    sunIntensity: 1.15,
-    causticColor: 0xffd166,
-    causticIntensity: 0.18,
+    waterDeep: 0x0c1b29,
+    waterShallow: 0x1c4a61,
+    ambientColor: 0xffd6d6,
+    ambientIntensity: 0.8,
+    sunColor: 0xffbe5c,
+    sunIntensity: 1.1,
+    causticColor: 0xffd78a,
+    causticIntensity: 0.09,
   },
   dusk: {
-    waterDeep: 0x101026,
-    waterShallow: 0x283845,
-    ambientColor: 0xf4a261,
+    waterDeep: 0x0f1224,
+    waterShallow: 0x293b4a,
+    ambientColor: 0xf2ac7e,
     ambientIntensity: 0.72,
-    sunColor: 0xe76f51,
-    sunIntensity: 1.05,
-    causticColor: 0xf4a261,
-    causticIntensity: 0.16,
+    sunColor: 0xeb7a53,
+    sunIntensity: 1.0,
+    causticColor: 0xf4a975,
+    causticIntensity: 0.045,
   },
   night: {
     waterDeep: 0x020a12,
-    waterShallow: 0x071e2c,
-    ambientColor: 0x1d3557,
-    ambientIntensity: 0.45,
-    sunColor: 0x89c2d9,
-    sunIntensity: 0.4,
-    causticColor: 0x468faf,
-    causticIntensity: 0.1,
+    waterShallow: 0x092030,
+    ambientColor: 0x3b5978,
+    ambientIntensity: 0.58,
+    sunColor: 0x9acae6,
+    sunIntensity: 0.55,
+    causticColor: 0x5696ba,
+    causticIntensity: 0.055,
   },
   rain: {
-    waterDeep: 0x0a1c24,
-    waterShallow: 0x183a48,
-    ambientColor: 0x90a4ae,
-    ambientIntensity: 0.68,
-    sunColor: 0xcfd8dc,
-    sunIntensity: 0.75,
-    causticColor: 0xb0bec5,
-    causticIntensity: 0.12,
+    waterDeep: 0x091b22,
+    waterShallow: 0x183c48,
+    ambientColor: 0x9bb0b8,
+    ambientIntensity: 0.74,
+    sunColor: 0xd8e2e6,
+    sunIntensity: 0.78,
+    causticColor: 0xb6c7ce,
+    causticIntensity: 0.08,
   },
 };
 
@@ -133,10 +134,239 @@ type WaterUniforms = {
   uTime: THREE.IUniform<number>;
   uHighlightColor: THREE.IUniform<THREE.Color>;
   uReflectColor: THREE.IUniform<THREE.Color>;
+  uIntensity: THREE.IUniform<number>;
 };
 
 // Reusable unit ring geometry for zero-allocation ripple updates
-const UNIT_RIPPLE_GEO = new THREE.RingGeometry(0.85, 1.0, 36);
+const UNIT_RIPPLE_GEO = new THREE.RingGeometry(0.92, 1.0, 48);
+
+// Shared procedural textures (created lazily once)
+let cachedShadowTex: THREE.CanvasTexture | null = null;
+function getSoftShadowTexture(): THREE.CanvasTexture {
+  if (cachedShadowTex) return cachedShadowTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(0, 6, 10, 0.72)');
+  grad.addColorStop(0.45, 'rgba(0, 6, 10, 0.36)');
+  grad.addColorStop(0.8, 'rgba(0, 6, 10, 0.08)');
+  grad.addColorStop(1, 'rgba(0, 6, 10, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  cachedShadowTex = tex;
+  return tex;
+}
+
+const cachedFinTextures = new Map<string, THREE.CanvasTexture>();
+function normalizePlanarUVs(geo: THREE.BufferGeometry): void {
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  if (!bb) return;
+  const dx = Math.max(1e-5, bb.max.x - bb.min.x);
+  const dy = Math.max(1e-5, bb.max.y - bb.min.y);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = (pos.getX(i) - bb.min.x) / dx;
+    uv[i * 2 + 1] = (pos.getY(i) - bb.min.y) / dy;
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+}
+
+function getFinTexture(colorHex: string): THREE.CanvasTexture {
+  const cached = cachedFinTextures.get(colorHex);
+  if (cached) return cached;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, 128, 128);
+
+  // Soft translucent membrane fading gracefully toward outer edges
+  const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 64);
+  grad.addColorStop(0, colorHex);
+  grad.addColorStop(0.55, colorHex);
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Delicate translucent fin rays
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.34)";
+  ctx.lineWidth = 1.4;
+  for (let i = -5; i <= 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(64, 18);
+    ctx.lineTo(64 + i * 11, 122);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  cachedFinTextures.set(colorHex, tex);
+  return tex;
+}
+
+function createKoiPatternTexture(fish: FishState, style: KoiStyle): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const rng = seededRandom(fish.patchSeed);
+
+  // Base body coat
+  ctx.fillStyle = style.baseColor;
+  ctx.fillRect(0, 0, 128, 256);
+
+  // Asagi reticulated indigo scale diamond lattice on back
+  if (style.name === 'Asagi') {
+    ctx.strokeStyle = 'rgba(22, 42, 54, 0.45)';
+    ctx.lineWidth = 1.5;
+    for (let y = 24; y < 220; y += 14) {
+      for (let x = 24; x < 104; x += 14) {
+        const ox = (Math.floor(y / 14) % 2) * 7;
+        ctx.beginPath();
+        ctx.arc(x + ox, y, 6.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    // Warm persimmon cheeks & lower flanks
+    const flankGradL = ctx.createLinearGradient(0, 0, 38, 0);
+    flankGradL.addColorStop(0, style.patternColor2 || '#e25c2d');
+    flankGradL.addColorStop(1, 'rgba(226, 92, 45, 0)');
+    ctx.fillStyle = flankGradL;
+    ctx.fillRect(0, 30, 42, 180);
+
+    const flankGradR = ctx.createLinearGradient(128, 0, 90, 0);
+    flankGradR.addColorStop(0, style.patternColor2 || '#e25c2d');
+    flankGradR.addColorStop(1, 'rgba(226, 92, 45, 0)');
+    ctx.fillStyle = flankGradR;
+    ctx.fillRect(86, 30, 42, 180);
+  } else if (style.name === 'Tancho') {
+    // Classic single jewel-like crimson crown disc on snout/head
+    const rad = ctx.createRadialGradient(64, 38, 2, 64, 38, 20);
+    rad.addColorStop(0, style.patternColor);
+    rad.addColorStop(0.8, style.patternColor);
+    rad.addColorStop(1, 'rgba(214, 34, 34, 0)');
+    ctx.fillStyle = rad;
+    ctx.beginPath();
+    ctx.arc(64, 38, 22, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Organic layered blotches (Kohaku, Showa, Yamabuki, Shiro Utsuri)
+    const patchCount = 5 + Math.floor(rng() * 5);
+    for (let i = 0; i < patchCount; i++) {
+      const px = 20 + rng() * 88;
+      const py = 24 + rng() * 188;
+      const rx = 18 + rng() * 26;
+      const ry = 24 + rng() * 34;
+      const rot = (rng() - 0.5) * 0.9;
+      const col =
+        style.patternColor2 && rng() > 0.58
+          ? style.patternColor2
+          : style.patternColor;
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Subtle secondary sumi spots for Showa/Kohaku accent
+    if (style.name === 'Showa') {
+      ctx.fillStyle = '#0c0d10';
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.ellipse(25 + rng() * 78, 30 + rng() * 170, 12 + rng() * 16, 16 + rng() * 20, rng(), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Subtle dorsal crest shading + lateral curvature gradient so body reads smoothly rounded
+  const bodyShade = ctx.createLinearGradient(0, 0, 128, 0);
+  bodyShade.addColorStop(0, 'rgba(0, 10, 16, 0.30)');
+  bodyShade.addColorStop(0.28, 'rgba(255, 255, 255, 0.04)');
+  bodyShade.addColorStop(0.5, 'rgba(255, 255, 255, 0.14)');
+  bodyShade.addColorStop(0.72, 'rgba(255, 255, 255, 0.04)');
+  bodyShade.addColorStop(1, 'rgba(0, 10, 16, 0.30)');
+  ctx.fillStyle = bodyShade;
+  ctx.fillRect(0, 0, 128, 256);
+
+  // Subtle gill line curve behind head
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(64, 48, 34, 0.35, 1.15);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(64, 48, 34, Math.PI - 1.15, Math.PI - 0.35);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createLilyPadTexture(hue: number, lightness: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const cx = 128;
+  const cy = 128;
+
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Organic radial gradient from sunlit jade center to deeper olive rim
+  const grad = ctx.createRadialGradient(cx - 12, cy - 12, 8, cx, cy, 122);
+  grad.addColorStop(0, `hsl(${hue * 360}, 52%, ${Math.round((lightness + 0.12) * 100)}%)`);
+  grad.addColorStop(0.65, `hsl(${hue * 360}, 55%, ${Math.round(lightness * 100)}%)`);
+  grad.addColorStop(0.95, `hsl(${hue * 360 + 8}, 48%, ${Math.round((lightness - 0.07) * 100)}%)`);
+  grad.addColorStop(1, 'rgba(20, 45, 25, 0)');
+
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, 120, 0.22, Math.PI * 1.92);
+  ctx.closePath();
+  ctx.fill();
+
+  // Delicate leaf venation lines radiating from center
+  ctx.strokeStyle = 'rgba(180, 230, 155, 0.22)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 14; i++) {
+    const angle = 0.32 + (i / 13) * (Math.PI * 1.52);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    const ex = cx + Math.cos(angle) * 108;
+    const ey = cy + Math.sin(angle) * 108;
+    ctx.quadraticCurveTo(
+      cx + Math.cos(angle + 0.08) * 58,
+      cy + Math.sin(angle + 0.08) * 58,
+      ex,
+      ey
+    );
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 export class PondRenderer {
   private renderer!: THREE.WebGLRenderer;
@@ -153,6 +383,7 @@ export class PondRenderer {
   private foodMeshes: Map<number, THREE.Mesh> = new Map();
   private blossomMeshes: Map<number, THREE.Mesh> = new Map();
   private lilies: THREE.Group[] = [];
+  private lilyTextures: THREE.CanvasTexture[] = [];
   private waterUniforms!: WaterUniforms;
 
   private ambientLight!: THREE.AmbientLight;
@@ -164,6 +395,7 @@ export class PondRenderer {
   private atmosphereT = 1;
   private debugSpine = false;
   private selectedFishId: number | null = null;
+  private quality: PondSettings['visualQuality'] = 'auto';
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -212,21 +444,22 @@ export class PondRenderer {
     this.scene.add(this.ambientLight);
 
     this.sunLight = new THREE.DirectionalLight(p.sunColor, p.sunIntensity);
-    this.sunLight.position.set(0.6, 1.2, 3);
+    this.sunLight.position.set(0.6, 1.2, 3.5);
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xa5d6a7, 0.35);
-    this.rimLight.position.set(-1, -0.8, 2);
+    this.rimLight = new THREE.DirectionalLight(0xa5d6a7, 0.32);
+    this.rimLight.position.set(-1.0, -0.8, 2.2);
     this.scene.add(this.rimLight);
   }
 
   private buildPondBed(): void {
-    const geo = new THREE.PlaneGeometry(3.6, 3.6, 64, 64);
+    const p = ATMOSPHERE[this.atmosphere];
+    const geo = new THREE.PlaneGeometry(6.5, 4.5, 1, 1);
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
-        uDeepColor: { value: new THREE.Color(0x06282d) },
-        uShallowColor: { value: new THREE.Color(0x0f5b66) },
+        uDeepColor: { value: new THREE.Color(p.waterDeep) },
+        uShallowColor: { value: new THREE.Color(p.waterShallow) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -241,64 +474,45 @@ export class PondRenderer {
         uniform vec3 uShallowColor;
         varying vec2 vUv;
 
-        vec3 permute(vec3 x) { return mod(((x*34.0)+1.0)*x, 289.0); }
-        float snoise(vec2 v){
-          const vec4 C = vec4(0.211324865405187, 0.366025403784439,
-                   -0.577350269189626, 0.024390243902439);
-          vec2 i  = floor(v + dot(v, C.yy) );
-          vec2 x0 = v -   i + dot(i, C.xx);
-          vec2 i1  = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-          vec4 x12 = x0.xyxy + C.xxzz;
-          x12.xy -= i1;
-          i = mod(i, 289.0);
-          vec3 p = permute( permute( i.y + vec3(0.0, i1.y, 1.0 ))
-                + i.x + vec3(0.0, i1.x, 1.0 ));
-          vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy),
-            dot(x12.zw,x12.zw)), 0.0);
-          m = m*m ;
-          m = m*m ;
-          vec3 x = 2.0 * fract(p * C.www) - 1.0;
-          vec3 h = abs(x) - 0.5;
-          vec3 ox = floor(x + 0.5);
-          vec3 a0 = x - ox;
-          m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );
-          vec3 g;
-          g.x  = a0.x  * x0.x  + h.x  * x0.y;
-          g.yz = a0.yz * x12.xz + h.yz * x12.yw;
-          return 130.0 * dot(m, g);
+        vec2 hash22(vec2 p) {
+          p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+          return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
         }
 
-        float fbm(vec2 p) {
-          float v = 0.0;
-          float amp = 0.5;
-          for (int i = 0; i < 4; i++) {
-            v += snoise(p) * amp;
-            p *= 2.05;
-            amp *= 0.5;
-          }
-          return v;
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(dot(hash22(i + vec2(0.0, 0.0)), f - vec2(0.0, 0.0)),
+                dot(hash22(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0)), u.x),
+            mix(dot(hash22(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)),
+                dot(hash22(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0)), u.x),
+            u.y
+          );
         }
 
         void main() {
-          vec2 uv = vUv - 0.5;
-          float d = length(uv * vec2(1.0, 1.15));
+          vec2 uv = (vUv - 0.5) * vec2(1.44, 1.0);
+          float radial = length(uv);
 
-          float pondMask = smoothstep(0.56, 0.40, d);
-          float depth = clamp(1.0 - d * 1.5, 0.0, 1.0);
+          // Tranquil deep-center to misty bank vignette
+          float centerGlow = smoothstep(0.95, 0.05, radial);
 
-          float flow1 = fbm(uv * 4.0 + vec2(uTime * 0.03, uTime * 0.02));
-          float flow2 = fbm(uv * 8.0 - vec2(uTime * 0.02, uTime * 0.04));
+          // Fine river-sand & smooth mineral bed texture
+          float sandRipples = noise(uv * 10.0 + vec2(sin(uv.y * 8.0) * 0.2, 0.0)) * 0.5 + 0.5;
+          float finePebbles = noise(uv * 48.0) * 0.035 + noise(uv * 95.0) * 0.02;
+          float drift = noise(uv * 3.5 + vec2(uTime * 0.015, -uTime * 0.012)) * 0.08;
 
-          vec3 col = mix(uShallowColor, uDeepColor, depth * 0.75 + flow1 * 0.15);
-          col += flow2 * 0.05 * uShallowColor;
+          vec3 baseCol = mix(uDeepColor, uShallowColor, centerGlow * 0.68 + drift);
+          baseCol += sandRipples * 0.022 * uShallowColor;
+          baseCol += finePebbles;
 
-          float pebbles = snoise(uv * 32.0) * (1.0 - depth) * 0.06;
-          col += pebbles;
+          // Subtle darker pond perimeter framing
+          float vignette = smoothstep(1.1, 0.35, radial);
+          baseCol = mix(uDeepColor * 0.45, baseCol, 0.45 + 0.55 * vignette);
 
-          vec3 edgeMoss = vec3(0.02, 0.08, 0.07);
-          col = mix(edgeMoss, col, pondMask);
-
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(baseCol, 1.0);
         }
       `,
     });
@@ -309,24 +523,36 @@ export class PondRenderer {
   }
 
   private buildMinnows(): void {
-    const geo = new THREE.ConeGeometry(0.007, 0.035, 5);
-    geo.rotateZ(-Math.PI / 2);
+    // Sleek organic teardrop minnow silhouette
+    const shape = new THREE.Shape();
+    shape.moveTo(0.016, 0);
+    shape.quadraticCurveTo(0.006, 0.0042, -0.012, 0.0012);
+    shape.lineTo(-0.02, 0.0038);
+    shape.lineTo(-0.016, 0);
+    shape.lineTo(-0.02, -0.0038);
+    shape.lineTo(-0.012, -0.0012);
+    shape.quadraticCurveTo(0.006, -0.0042, 0.016, 0);
+
+    const geo = new THREE.ShapeGeometry(shape);
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xa8dadc,
+      color: 0x99d1db,
       transparent: true,
-      opacity: 0.7,
+      opacity: 0.58,
+      side: THREE.DoubleSide,
     });
     this.minnowInstanced = new THREE.InstancedMesh(geo, mat, 50);
-    this.minnowInstanced.position.z = 0.04;
+    this.minnowInstanced.position.z = 0.06;
     this.scene.add(this.minnowInstanced);
   }
 
   private buildWaterSurface(): void {
-    const geo = new THREE.PlaneGeometry(3.6, 3.6, 1, 1);
+    const p = ATMOSPHERE[this.atmosphere];
+    const geo = new THREE.PlaneGeometry(6.5, 4.5, 1, 1);
     const uniforms: WaterUniforms = {
       uTime: { value: 0 },
-      uHighlightColor: { value: new THREE.Color(0x8fe3ff) },
+      uHighlightColor: { value: new THREE.Color(p.causticColor) },
       uReflectColor: { value: new THREE.Color(0xffffff) },
+      uIntensity: { value: p.causticIntensity },
     };
     this.waterUniforms = uniforms;
 
@@ -346,6 +572,7 @@ export class PondRenderer {
         uniform float uTime;
         uniform vec3 uHighlightColor;
         uniform vec3 uReflectColor;
+        uniform float uIntensity;
         varying vec2 vUv;
 
         vec2 hash2(vec2 p) {
@@ -353,42 +580,51 @@ export class PondRenderer {
           return fract(sin(p) * 43758.5453);
         }
 
-        float voronoi(vec2 x) {
+        float voronoiEdge(vec2 x) {
           vec2 n = floor(x);
           vec2 f = fract(x);
-          float m = 8.0;
+          float f1 = 8.0;
+          float f2 = 8.0;
           for (int j = -1; j <= 1; j++) {
             for (int i = -1; i <= 1; i++) {
               vec2 g = vec2(float(i), float(j));
               vec2 o = hash2(n + g);
-              o = 0.5 + 0.45 * sin(uTime * 0.8 + 6.2831 * o);
+              o = 0.5 + 0.42 * sin(uTime * 0.55 + 6.2831 * o);
               vec2 r = g - f + o;
               float d = dot(r, r);
-              if (d < m) m = d;
+              if (d < f1) {
+                f2 = f1;
+                f1 = d;
+              } else if (d < f2) {
+                f2 = d;
+              }
             }
           }
-          return sqrt(m);
+          // Smooth organic light ribbons rather than hard polygon edges
+          float edge = sqrt(f2) - sqrt(f1);
+          float soft = smoothstep(0.34, 0.0, edge);
+          return soft * soft;
         }
 
         void main() {
-          vec2 uv = (vUv - 0.5) * 2.0;
-          float d = length(uv * vec2(1.0, 1.1));
-          float mask = smoothstep(1.05, 0.7, d);
+          vec2 uv = (vUv - 0.5) * vec2(2.6, 1.8);
+          float radial = length(uv);
+          float mask = smoothstep(1.65, 0.25, radial);
 
-          // Multi-scale caustics with chromatic dispersion
-          float c1 = voronoi(uv * 7.0 + vec2(uTime * 0.15, uTime * 0.1));
-          float c2 = voronoi(uv * 10.0 - vec2(uTime * 0.12, uTime * 0.16));
-          float c1R = voronoi(uv * 7.02 + vec2(uTime * 0.15, uTime * 0.1));
-          float c1B = voronoi(uv * 6.98 + vec2(uTime * 0.15, uTime * 0.1));
+          // Gentle fluid domain warp so caustics ripple organically
+          vec2 warp = vec2(
+            sin(uv.y * 2.8 + uTime * 0.45) * 0.11 + cos(uv.x * 2.1 - uTime * 0.32) * 0.08,
+            cos(uv.x * 2.6 - uTime * 0.40) * 0.11 + sin(uv.y * 2.3 + uTime * 0.28) * 0.08
+          );
 
-          float caustics = pow(c1 * c2, 1.4);
-          float shimmer = smoothstep(0.4, 0.05, c1) * 0.35 + smoothstep(0.35, 0.05, c2) * 0.25;
+          float web1 = voronoiEdge((uv + warp) * 3.4 + vec2(uTime * 0.045, uTime * 0.03));
+          float web2 = voronoiEdge((uv - warp * 0.7) * 5.2 - vec2(uTime * 0.035, uTime * 0.05));
 
-          float alpha = (caustics * 0.22 + shimmer * 0.28) * mask;
-          vec3 baseHighlight = mix(uHighlightColor, uReflectColor, shimmer);
-          vec3 chromatic = vec3(c1R * 0.1, 0.0, c1B * 0.15);
+          float causticNet = web1 * 0.55 + web2 * 0.45 + (web1 * web2) * 0.5;
+          float alpha = causticNet * uIntensity * mask;
+          vec3 col = mix(uHighlightColor, uReflectColor, web1 * web2 * 0.55);
 
-          gl_FragColor = vec4(baseHighlight + chromatic, alpha);
+          gl_FragColor = vec4(col, alpha);
         }
       `,
     });
@@ -401,14 +637,24 @@ export class PondRenderer {
   private buildVegetation(): void {
     const rng = seededRandom(108);
 
-    for (let i = 0; i < 8; i++) {
-      const angle = (i / 8) * Math.PI * 2 + (rng() - 0.5) * 0.45;
-      const r = 0.48 + rng() * 0.38;
-      const x = Math.cos(angle) * r * 1.15;
-      const y = Math.sin(angle) * r * 0.95;
+    // Arrange 6 natural lily clusters around pond edges so center remains open for koi
+    const clusters = [
+      { x: -0.95, y: 0.52, flower: true },
+      { x: 0.92, y: 0.46, flower: false },
+      { x: 0.85, y: -0.58, flower: true },
+      { x: -0.88, y: -0.54, flower: false },
+      { x: 0.18, y: 0.78, flower: false },
+      { x: -0.52, y: -0.76, flower: true },
+    ];
 
-      const lilyGroup = this.makeLilyGroup(rng, i % 3 === 0);
-      lilyGroup.position.set(x, y, 0.15);
+    for (let i = 0; i < clusters.length; i++) {
+      const c = clusters[i];
+      const lilyGroup = this.makeLilyGroup(rng, c.flower);
+      lilyGroup.position.set(
+        c.x + (rng() - 0.5) * 0.14,
+        c.y + (rng() - 0.5) * 0.12,
+        0.42
+      );
       this.scene.add(lilyGroup);
       this.lilies.push(lilyGroup);
     }
@@ -416,28 +662,39 @@ export class PondRenderer {
 
   private makeLilyGroup(rng: () => number, hasFlower: boolean): THREE.Group {
     const group = new THREE.Group();
-    const count = 1 + Math.floor(rng() * 2.5);
+    const count = 2 + Math.floor(rng() * 2);
+    const shadowTex = getSoftShadowTexture();
 
     for (let j = 0; j < count; j++) {
-      const radius = 0.075 + rng() * 0.045;
-      const geo = new THREE.CircleGeometry(radius, 28, 0.35, Math.PI * 1.82);
-      const greenHue = 0.30 + rng() * 0.05;
+      const radius = 0.085 + rng() * 0.05;
+      const greenHue = 0.28 + rng() * 0.06;
+      const lightness = 0.28 + rng() * 0.09;
+      const tex = createLilyPadTexture(greenHue, lightness);
+      this.lilyTextures.push(tex);
+
+      const geo = new THREE.PlaneGeometry(radius * 2, radius * 2);
       const mat = new THREE.MeshLambertMaterial({
-        color: new THREE.Color().setHSL(greenHue, 0.65, 0.26 + rng() * 0.08),
+        map: tex,
+        transparent: true,
+        alphaTest: 0.05,
         side: THREE.DoubleSide,
       });
       const pad = new THREE.Mesh(geo, mat);
-      pad.position.set((rng() - 0.5) * 0.07, (rng() - 0.5) * 0.07, j * 0.005);
+      const px = (rng() - 0.5) * 0.12;
+      const py = (rng() - 0.5) * 0.12;
+      pad.position.set(px, py, j * 0.004);
       pad.rotation.z = rng() * Math.PI * 2;
 
-      const shadowGeo = new THREE.CircleGeometry(radius * 0.95, 16);
+      // Soft Gaussian blurred underwater shadow
+      const shadowGeo = new THREE.PlaneGeometry(radius * 2.35, radius * 2.35);
       const shadowMat = new THREE.MeshBasicMaterial({
-        color: 0x000000,
+        map: shadowTex,
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.45,
+        depthWrite: false,
       });
       const shadow = new THREE.Mesh(shadowGeo, shadowMat);
-      shadow.position.set(pad.position.x + 0.02, pad.position.y - 0.02, -0.4);
+      shadow.position.set(px + 0.025, py - 0.028, -0.55);
       group.add(shadow);
 
       group.add(pad);
@@ -445,37 +702,45 @@ export class PondRenderer {
 
     if (hasFlower) {
       const flowerGroup = new THREE.Group();
-      const petalMat = new THREE.MeshLambertMaterial({
-        color: 0xfff0f3,
+      const outerMat = new THREE.MeshPhongMaterial({
+        color: 0xffeef2,
+        shininess: 25,
         side: THREE.DoubleSide,
       });
-      const innerPetalMat = new THREE.MeshLambertMaterial({
-        color: 0xffccd5,
+      const innerMat = new THREE.MeshPhongMaterial({
+        color: 0xffc2d1,
+        shininess: 25,
         side: THREE.DoubleSide,
       });
-      const petalCoreMat = new THREE.MeshBasicMaterial({ color: 0xffd54f });
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
 
-      // Outer petals
+      const petalShape = new THREE.Shape();
+      petalShape.moveTo(0, 0);
+      petalShape.quadraticCurveTo(0.011, 0.018, 0, 0.036);
+      petalShape.quadraticCurveTo(-0.011, 0.018, 0, 0);
+      const petalGeo = new THREE.ShapeGeometry(petalShape);
+      petalGeo.computeVertexNormals();
+
       for (let p = 0; p < 8; p++) {
-        const petalGeo = new THREE.ConeGeometry(0.015, 0.048, 5);
-        petalGeo.rotateX(Math.PI / 3.2);
-        const petal = new THREE.Mesh(petalGeo, petalMat);
+        const petal = new THREE.Mesh(petalGeo, outerMat);
         petal.rotation.z = (p / 8) * Math.PI * 2;
+        petal.rotation.x = 0.25;
         flowerGroup.add(petal);
       }
-      // Inner petals
       for (let p = 0; p < 6; p++) {
-        const petalGeo = new THREE.ConeGeometry(0.012, 0.038, 5);
-        petalGeo.rotateX(Math.PI / 3.8);
-        const petal = new THREE.Mesh(petalGeo, innerPetalMat);
-        petal.rotation.z = (p / 6) * Math.PI * 2 + 0.3;
+        const petal = new THREE.Mesh(petalGeo, innerMat);
+        petal.scale.setScalar(0.75);
+        petal.rotation.z = (p / 6) * Math.PI * 2 + 0.26;
+        petal.rotation.x = 0.45;
+        petal.position.z = 0.004;
         flowerGroup.add(petal);
       }
 
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), petalCoreMat);
+      const core = new THREE.Mesh(new THREE.CircleGeometry(0.0085, 12), coreMat);
+      core.position.z = 0.01;
       flowerGroup.add(core);
 
-      flowerGroup.position.set(0, 0, 0.03);
+      flowerGroup.position.set(0, 0, 0.02);
       group.add(flowerGroup);
     }
 
@@ -484,6 +749,13 @@ export class PondRenderer {
 
   setSelectedFishId(id: number | null): void {
     this.selectedFishId = id;
+  }
+
+  setVisualQuality(q: PondSettings['visualQuality']): void {
+    if (this.quality === q) return;
+    this.quality = q;
+    const maxDpr = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   }
 
   syncFish(fishList: FishState[]): void {
@@ -496,6 +768,7 @@ export class PondRenderer {
       }
     }
 
+    const bedColor = ATMOSPHERE[this.targetAtmosphere].waterDeep;
     for (const fish of fishList) {
       if (!this.fishMeshes.has(fish.id)) {
         const group = new FishMeshGroup(fish);
@@ -503,7 +776,7 @@ export class PondRenderer {
         this.fishMeshes.set(fish.id, group);
       }
       const isSelected = this.selectedFishId === fish.id;
-      this.fishMeshes.get(fish.id)!.update(fish, this.debugSpine, isSelected);
+      this.fishMeshes.get(fish.id)!.update(fish, this.debugSpine, isSelected, bedColor);
     }
   }
 
@@ -513,7 +786,7 @@ export class PondRenderer {
 
     for (let i = 0; i < count; i++) {
       const m = minnows[i];
-      dummy.position.set(m.position.x, m.position.y, 0.04);
+      dummy.position.set(m.position.x, m.position.y, 0.06);
       dummy.rotation.z = m.heading;
       dummy.updateMatrix();
       this.minnowInstanced.setMatrixAt(i, dummy.matrix);
@@ -536,20 +809,21 @@ export class PondRenderer {
     for (const ripple of ripples) {
       if (!this.rippleMeshes.has(ripple.id)) {
         const mat = new THREE.MeshBasicMaterial({
-          color: ripple.type === 'food' ? 0xd4a373 : 0xdff4fc,
+          color: ripple.type === 'food' ? 0xf2d3a8 : 0xdff6ff,
           transparent: true,
-          opacity: 0.8,
+          opacity: 0.65,
           side: THREE.DoubleSide,
+          depthWrite: false,
         });
         const mesh = new THREE.Mesh(UNIT_RIPPLE_GEO, mat);
-        mesh.position.z = 0.35;
+        mesh.position.z = 0.48;
         this.scene.add(mesh);
         this.rippleMeshes.set(ripple.id, mesh);
       }
 
       const mesh = this.rippleMeshes.get(ripple.id)!;
-      mesh.position.set(ripple.position.x, ripple.position.y, 0.35);
-      const rad = Math.max(0.005, ripple.radius);
+      mesh.position.set(ripple.position.x, ripple.position.y, 0.48);
+      const rad = Math.max(0.004, ripple.radius);
       mesh.scale.set(rad, rad, 1);
       (mesh.material as THREE.MeshBasicMaterial).opacity = ripple.opacity;
     }
@@ -569,20 +843,20 @@ export class PondRenderer {
 
     for (const food of foodList) {
       if (!this.foodMeshes.has(food.id)) {
-        const geo = new THREE.CircleGeometry(0.012, 10);
+        const geo = new THREE.CircleGeometry(0.01, 10);
         const mat = new THREE.MeshLambertMaterial({
-          color: 0xc4823f,
+          color: 0xd99b52,
           transparent: true,
           opacity: 1,
         });
         const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.z = 0.28;
+        mesh.position.z = 0.45;
         this.scene.add(mesh);
         this.foodMeshes.set(food.id, mesh);
       }
 
       const mesh = this.foodMeshes.get(food.id)!;
-      mesh.position.set(food.position.x, food.position.y, 0.28);
+      mesh.position.set(food.position.x, food.position.y, 0.45);
       (mesh.material as THREE.MeshLambertMaterial).opacity = food.opacity;
     }
   }
@@ -601,28 +875,28 @@ export class PondRenderer {
 
     for (const b of blossoms) {
       if (!this.blossomMeshes.has(b.id)) {
-        // Organic curved petal geometry
         const shape = new THREE.Shape();
         shape.moveTo(0, 0);
-        shape.quadraticCurveTo(0.015, 0.02, 0.01, 0.038);
-        shape.quadraticCurveTo(0, 0.045, -0.01, 0.038);
-        shape.quadraticCurveTo(-0.015, 0.02, 0, 0);
+        shape.quadraticCurveTo(0.011, 0.014, 0.007, 0.026);
+        shape.quadraticCurveTo(0, 0.022, -0.007, 0.026);
+        shape.quadraticCurveTo(-0.011, 0.014, 0, 0);
 
         const geo = new THREE.ShapeGeometry(shape);
+        geo.computeVertexNormals();
         const mat = new THREE.MeshLambertMaterial({
           color: b.color,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.88,
           side: THREE.DoubleSide,
         });
         const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.z = 0.29;
+        mesh.position.z = 0.46;
         this.scene.add(mesh);
         this.blossomMeshes.set(b.id, mesh);
       }
 
       const mesh = this.blossomMeshes.get(b.id)!;
-      mesh.position.set(b.position.x, b.position.y, 0.29);
+      mesh.position.set(b.position.x, b.position.y, 0.46);
       mesh.rotation.z = b.rotation;
       mesh.scale.set(b.scale, b.scale, 1);
     }
@@ -641,12 +915,12 @@ export class PondRenderer {
 
     for (let i = 0; i < this.lilies.length; i++) {
       const lily = this.lilies[i];
-      lily.position.z = 0.15 + Math.sin(t * 0.5 + i * 1.5) * 0.004;
-      lily.rotation.z += 0.0004 * Math.sin(t * 0.2 + i);
+      lily.position.z = 0.42 + Math.sin(t * 0.6 + i * 1.4) * 0.003;
+      lily.rotation.z += 0.00025 * Math.sin(t * 0.25 + i);
     }
 
     if (this.atmosphereT < 1) {
-      this.atmosphereT = Math.min(1, this.atmosphereT + 0.016 / 2.5);
+      this.atmosphereT = Math.min(1, this.atmosphereT + 0.016 / 2.2);
       this.applyAtmosphereBlend();
     }
 
@@ -683,6 +957,7 @@ export class PondRenderer {
 
     const causticColor = new THREE.Color(from.causticColor).lerp(new THREE.Color(to.causticColor), t);
     this.waterUniforms['uHighlightColor'].value = causticColor;
+    this.waterUniforms['uIntensity'].value = lerpVal(from.causticIntensity, to.causticIntensity);
 
     if (t >= 1) {
       this.atmosphere = this.targetAtmosphere;
@@ -692,7 +967,8 @@ export class PondRenderer {
   resize(width: number, height: number): void {
     if (this.disposed) return;
     this.renderer.setSize(width, height, false);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const maxDpr = this.quality === 'low' ? 1 : this.quality === 'medium' ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
 
     const aspect = width / height;
     const halfH = 1.0;
@@ -737,6 +1013,8 @@ export class PondRenderer {
       this.scene.remove(lily);
     }
     this.lilies = [];
+    for (const tex of this.lilyTextures) tex.dispose();
+    this.lilyTextures = [];
     this.pondBed.geometry.dispose();
     (this.pondBed.material as THREE.Material).dispose();
     this.waterSurface.geometry.dispose();
@@ -750,9 +1028,12 @@ export class PondRenderer {
 class FishMeshGroup {
   private group: THREE.Group;
   private bodyMesh: THREE.Mesh;
+  private bodyTexture: THREE.CanvasTexture;
   private shadowMesh: THREE.Mesh;
   private leftFinMesh: THREE.Mesh;
   private rightFinMesh: THREE.Mesh;
+  private leftPelvicMesh: THREE.Mesh;
+  private rightPelvicMesh: THREE.Mesh;
   private tailFinMesh: THREE.Mesh;
   private dorsalFinMesh: THREE.Mesh;
   private leftEyeMesh: THREE.Mesh;
@@ -760,39 +1041,46 @@ class FishMeshGroup {
   private selectionRingMesh: THREE.Mesh;
   private spineLineMesh: THREE.Line;
   private style: KoiStyle;
+  private tintColor: THREE.Color = new THREE.Color(0xffffff);
+  private waterTint: THREE.Color = new THREE.Color(0x05242b);
 
   constructor(fish: FishState) {
     this.style = KOI_STYLES[fish.colorPalette % KOI_STYLES.length];
     this.group = new THREE.Group();
 
-    // Soft blurred ground shadow
-    const shadowGeo = new THREE.PlaneGeometry(fish.bodyLength * 1.2, fish.bodyWidth * 1.8);
+    // Soft blurred elliptical underwater shadow (no sharp rectangle!)
+    const shadowGeo = new THREE.PlaneGeometry(fish.bodyLength * fish.size * 1.45, fish.bodyWidth * fish.size * 2.6);
     const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x000000,
+      map: getSoftShadowTexture(),
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.45,
+      depthWrite: false,
     });
     this.shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
     this.shadowMesh.position.z = -0.35;
     this.group.add(this.shadowMesh);
 
-    // Sculpted 3D Koi Body with dorsal elevation
+    // Sculpted 3D Koi Body with procedural CanvasTexture markings
+    this.bodyTexture = createKoiPatternTexture(fish, this.style);
     const bodyGeo = this.buildBodyGeometry(fish);
     const bodyMat = new THREE.MeshPhongMaterial({
-      vertexColors: true,
-      shininess: 45,
-      specular: 0x444444,
+      map: this.bodyTexture,
+      shininess: this.style.shininess,
+      specular: 0x666666,
+      transparent: true,
+      opacity: 1,
       side: THREE.DoubleSide,
     });
     this.bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-    this.bodyMesh.position.z = 0;
+    this.bodyMesh.frustumCulled = false;
     this.group.add(this.bodyMesh);
 
-    // Eyes: Realistic glossy black spheres with tiny reflection
-    const eyeGeo = new THREE.SphereGeometry(0.006 * fish.size, 8, 8);
+    // Eyes: Glossy black lateral eyes tucked neatly behind snout
+    const eyeRadius = Math.max(0.0028, fish.bodyWidth * fish.size * 0.085);
+    const eyeGeo = new THREE.SphereGeometry(eyeRadius, 10, 10);
     const eyeMat = new THREE.MeshPhongMaterial({
-      color: 0x0a0a0c,
-      shininess: 90,
+      color: 0x090a0d,
+      shininess: 100,
       specular: 0xffffff,
     });
     this.leftEyeMesh = new THREE.Mesh(eyeGeo, eyeMat);
@@ -800,54 +1088,72 @@ class FishMeshGroup {
     this.group.add(this.leftEyeMesh);
     this.group.add(this.rightEyeMesh);
 
-    // Translucent pectoral fins
+    // Silk-like translucent fins with feathering
+    const finTex = getFinTexture(this.style.finColor);
     const finMat = new THREE.MeshLambertMaterial({
-      color: this.style.finColor,
+      map: finTex,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.78,
+      depthWrite: false,
       side: THREE.DoubleSide,
     });
 
-    const leftFinGeo = this.buildFinGeometry(fish, true);
-    this.leftFinMesh = new THREE.Mesh(leftFinGeo, finMat);
+    const pecGeo = this.buildPectoralFinGeometry(fish, true);
+    this.leftFinMesh = new THREE.Mesh(pecGeo, finMat);
     this.group.add(this.leftFinMesh);
 
-    const rightFinGeo = this.buildFinGeometry(fish, false);
-    this.rightFinMesh = new THREE.Mesh(rightFinGeo, finMat.clone());
+    const pecGeoR = this.buildPectoralFinGeometry(fish, false);
+    this.rightFinMesh = new THREE.Mesh(pecGeoR, finMat.clone());
     this.group.add(this.rightFinMesh);
 
-    // Dorsal Fin along spine
+    const pelGeoL = this.buildPelvicFinGeometry(fish, true);
+    this.leftPelvicMesh = new THREE.Mesh(pelGeoL, finMat.clone());
+    this.group.add(this.leftPelvicMesh);
+
+    const pelGeoR = this.buildPelvicFinGeometry(fish, false);
+    this.rightPelvicMesh = new THREE.Mesh(pelGeoR, finMat.clone());
+    this.group.add(this.rightPelvicMesh);
+
+    // Flowing caudal tail fin
+    const tailGeo = this.buildTailFinGeometry(fish);
+    const tailMat = new THREE.MeshLambertMaterial({
+      map: finTex,
+      transparent: true,
+      opacity: 0.84,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.tailFinMesh = new THREE.Mesh(tailGeo, tailMat);
+    this.group.add(this.tailFinMesh);
+
+    // Subtle undulating dorsal ridge fin
     const dorsalGeo = this.buildDorsalFinGeometry(fish);
     const dorsalMat = new THREE.MeshLambertMaterial({
-      color: this.style.finColor,
+      map: finTex,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.65,
+      depthWrite: false,
       side: THREE.DoubleSide,
     });
     this.dorsalFinMesh = new THREE.Mesh(dorsalGeo, dorsalMat);
+    this.dorsalFinMesh.frustumCulled = false;
     this.group.add(this.dorsalFinMesh);
 
-    // Fluid fan tail
-    const tailFinGeo = this.buildTailFinGeometry(fish);
-    const tailMat = new THREE.MeshLambertMaterial({
-      color: this.style.finColor,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide,
-    });
-    this.tailFinMesh = new THREE.Mesh(tailFinGeo, tailMat);
-    this.group.add(this.tailFinMesh);
-
     // Selection aura ring
-    const selectGeo = new THREE.RingGeometry(fish.bodyLength * 0.65, fish.bodyLength * 0.72, 32);
+    const selectGeo = new THREE.RingGeometry(
+      fish.bodyLength * fish.size * 0.36,
+      fish.bodyLength * fish.size * 0.39,
+      40
+    );
     const selectMat = new THREE.MeshBasicMaterial({
       color: 0x78a89f,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.78,
       side: THREE.DoubleSide,
+      depthWrite: false,
     });
     this.selectionRingMesh = new THREE.Mesh(selectGeo, selectMat);
-    this.selectionRingMesh.position.z = -0.05;
+    this.selectionRingMesh.position.z = -0.02;
     this.selectionRingMesh.visible = false;
     this.group.add(this.selectionRingMesh);
 
@@ -858,163 +1164,196 @@ class FishMeshGroup {
     const lineMat = new THREE.LineBasicMaterial({ color: 0x00ffcc });
     this.spineLineMesh = new THREE.Line(lineGeo, lineMat);
     this.spineLineMesh.position.z = 0.05;
+    this.spineLineMesh.frustumCulled = false;
     this.spineLineMesh.visible = false;
     this.group.add(this.spineLineMesh);
+  }
+
+  private getBodyProfile(t: number): number {
+    // Organic koi silhouette: rounded snout (0..0.14), muscular shoulder (0.24), graceful taper to peduncle (0.24..1.0)
+    if (t < 0.22) {
+      return Math.sin((t / 0.22) * (Math.PI / 2)) * 0.96 + 0.06;
+    }
+    const u = (t - 0.22) / 0.78;
+    return Math.max(0.09, Math.pow(Math.cos(u * Math.PI * 0.48), 1.35) * 1.02);
   }
 
   private buildBodyGeometry(fish: FishState): THREE.BufferGeometry {
     const spine = fish.spine;
     const count = spine.length;
     const positions: number[] = [];
-    const colors: number[] = [];
-    const indices: number[] = [];
     const normals: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
 
-    const baseCol = new THREE.Color(this.style.baseColor);
-    const pat1Col = new THREE.Color(this.style.patternColor);
-    const pat2Col = this.style.patternColor2 ? new THREE.Color(this.style.patternColor2) : pat1Col;
-    const rng = seededRandom(fish.patchSeed);
-
-    // 3-strip cross-section per joint: Left, Dorsal Peak, Right
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       const seg = spine[i];
-
-      let profile: number;
-      if (t < 0.25) {
-        profile = Math.sin((t / 0.25) * (Math.PI / 2)) * 0.92 + 0.1;
-      } else {
-        profile = Math.cos(((t - 0.25) / 0.75) * (Math.PI / 2));
-      }
-      const halfW = profile * (fish.bodyWidth * 0.6) * fish.size;
-      const dorsalZ = profile * (fish.bodyWidth * 0.32) * fish.size;
+      const profile = this.getBodyProfile(t);
+      const halfW = profile * (fish.bodyWidth * 0.56) * fish.size;
+      const dorsalZ = profile * (fish.bodyWidth * 0.34) * fish.size;
 
       const angle = fish.spineAngles[i] ?? fish.heading;
       const perpX = -Math.sin(angle);
       const perpY = Math.cos(angle);
 
-      // Left flank
-      const lx = seg.x + perpX * halfW;
-      const ly = seg.y + perpY * halfW;
-      // Center dorsal ridge (elevated)
-      const cx = seg.x;
-      const cy = seg.y;
-      // Right flank
-      const rx = seg.x - perpX * halfW;
-      const ry = seg.y - perpY * halfW;
-
       positions.push(
-        lx, ly, 0,
-        cx, cy, dorsalZ,
-        rx, ry, 0
+        seg.x + perpX * halfW, seg.y + perpY * halfW, 0,
+        seg.x, seg.y, dorsalZ,
+        seg.x - perpX * halfW, seg.y - perpY * halfW, 0
       );
 
       normals.push(
-        perpX * 0.5, perpY * 0.5, 0.85,
+        perpX * 0.55, perpY * 0.55, 0.84,
         0, 0, 1.0,
-        -perpX * 0.5, -perpY * 0.5, 0.85
+        -perpX * 0.55, -perpY * 0.55, 0.84
       );
 
-      const patchNoise = rng();
-      let vertexCol: THREE.Color;
-      if (this.style.name === 'Tancho') {
-        vertexCol = (t >= 0.08 && t <= 0.28) ? pat1Col : baseCol;
-      } else if (t > 0.08 && t < 0.82 && patchNoise > 0.38) {
-        vertexCol = patchNoise > 0.72 ? pat2Col : pat1Col;
-      } else {
-        vertexCol = baseCol;
-      }
-
-      // 3 vertices share smooth coloring
-      colors.push(
-        vertexCol.r, vertexCol.g, vertexCol.b,
-        vertexCol.r, vertexCol.g, vertexCol.b,
-        vertexCol.r, vertexCol.g, vertexCol.b
-      );
+      // UV: u = left(0) -> center(0.5) -> right(1), v = snout(1) -> tail(0)
+      const v = 1 - t;
+      uvs.push(0, v, 0.5, v, 1, v);
     }
 
-    // Connect adjacent triplets: [L, C, R]
     for (let i = 0; i < count - 1; i++) {
       const l0 = i * 3;
       const c0 = i * 3 + 1;
       const r0 = i * 3 + 2;
-
       const l1 = (i + 1) * 3;
       const c1 = (i + 1) * 3 + 1;
       const r1 = (i + 1) * 3 + 2;
 
-      // Left flank quad (2 triangles)
       indices.push(l0, l1, c0, c0, l1, c1);
-      // Right flank quad (2 triangles)
       indices.push(c0, c1, r0, r0, c1, r1);
     }
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
-
     return geo;
   }
 
-  private buildFinGeometry(fish: FishState, isLeft: boolean): THREE.BufferGeometry {
-    const finLen = fish.bodyLength * 0.38 * fish.size;
-    const finW = fish.bodyWidth * 0.65 * fish.size;
-    const sign = isLeft ? 1 : -1;
+  private buildPectoralFinGeometry(fish: FishState, isLeft: boolean): THREE.BufferGeometry {
+    const finLen = fish.bodyLength * fish.size * 0.17;
+    const finSpread = fish.bodyWidth * fish.size * 0.92;
+    const sign = isLeft ? -1 : 1;
 
-    const positions = [
-      0, 0, 0,
-      sign * finW * 0.45, finLen * 0.55, 0,
-      sign * finW, -finLen * 0.4, 0,
-      sign * finW * 0.4, -finLen * 0.65, 0,
-      0, -finLen * 0.3, 0,
-    ];
-    const indices = [0, 1, 2, 0, 2, 3, 0, 3, 4];
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setIndex(indices);
+    // Rounded leaf/fan fin swept gracefully backward
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.bezierCurveTo(
+      sign * finSpread * 0.55, finLen * 0.12,
+      sign * finSpread * 1.05, -finLen * 0.35,
+      sign * finSpread * 0.65, -finLen * 0.95
+    );
+    shape.bezierCurveTo(
+      sign * finSpread * 0.3, -finLen * 1.08,
+      sign * finSpread * 0.08, -finLen * 0.72,
+      0, -finLen * 0.25
+    );
+    shape.closePath();
+
+    const geo = new THREE.ShapeGeometry(shape, 10);
+    normalizePlanarUVs(geo);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  private buildPelvicFinGeometry(fish: FishState, isLeft: boolean): THREE.BufferGeometry {
+    const finLen = fish.bodyLength * fish.size * 0.10;
+    const finSpread = fish.bodyWidth * fish.size * 0.58;
+    const sign = isLeft ? -1 : 1;
+
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.bezierCurveTo(
+      sign * finSpread * 0.6, -finLen * 0.1,
+      sign * finSpread * 0.85, -finLen * 0.65,
+      sign * finSpread * 0.35, -finLen
+    );
+    shape.quadraticCurveTo(sign * finSpread * 0.05, -finLen * 0.6, 0, -finLen * 0.2);
+    shape.closePath();
+
+    const geo = new THREE.ShapeGeometry(shape, 8);
+    normalizePlanarUVs(geo);
+    geo.computeVertexNormals();
     return geo;
   }
 
   private buildDorsalFinGeometry(fish: FishState): THREE.BufferGeometry {
-    const len = fish.bodyLength * 0.35 * fish.size;
-    const height = fish.bodyWidth * 0.28 * fish.size;
-    const positions = [
-      0, 0, 0,
-      0, len * 0.4, height,
-      0, len, height * 0.8,
-      0, len * 1.1, 0,
-    ];
-    const indices = [0, 1, 2, 0, 2, 3];
+    const segCount = 6; // spans spine joints 4..9
+    const positions = new Float32Array(segCount * 2 * 3);
+    const normals = new Float32Array(segCount * 2 * 3);
+    const uvs = new Float32Array(segCount * 2 * 2);
+    const indices: number[] = [];
+
+    for (let i = 0; i < segCount; i++) {
+      const t = i / (segCount - 1);
+      uvs[i * 4] = 0.5;
+      uvs[i * 4 + 1] = 1 - t;
+      uvs[i * 4 + 2] = 0.5;
+      uvs[i * 4 + 3] = 0.1;
+
+      normals[i * 6 + 2] = 1;
+      normals[i * 6 + 5] = 1;
+    }
+
+    for (let i = 0; i < segCount - 1; i++) {
+      const a = i * 2;
+      const b = i * 2 + 1;
+      const c = (i + 1) * 2;
+      const d = (i + 1) * 2 + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(indices);
+    void fish;
     return geo;
   }
 
   private buildTailFinGeometry(fish: FishState): THREE.BufferGeometry {
-    const tailLen = fish.bodyLength * 0.62 * fish.size;
-    const tailSpread = fish.bodyWidth * 1.1 * fish.size;
+    const tailLen = fish.bodyLength * fish.size * 0.24;
+    const tailSpread = fish.bodyWidth * fish.size * 0.85;
 
-    const positions = [
-      0, 0, 0,
-      -tailSpread * 0.85, -tailLen * 0.9, 0,
-      0, -tailLen * 0.65, 0,
-      tailSpread * 0.85, -tailLen * 0.9, 0,
-      -tailSpread * 0.4, -tailLen, 0,
-      tailSpread * 0.4, -tailLen, 0,
-    ];
-    const indices = [0, 1, 2, 0, 2, 3, 1, 4, 2, 2, 5, 3];
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setIndex(indices);
+    // Graceful bilobed veil tail
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.bezierCurveTo(
+      -tailSpread * 0.55, -tailLen * 0.25,
+      -tailSpread * 1.0, -tailLen * 0.72,
+      -tailSpread * 0.72, -tailLen
+    );
+    shape.bezierCurveTo(
+      -tailSpread * 0.35, -tailLen * 0.92,
+      -tailSpread * 0.14, -tailLen * 0.62,
+      0, -tailLen * 0.58
+    );
+    shape.bezierCurveTo(
+      tailSpread * 0.14, -tailLen * 0.62,
+      tailSpread * 0.35, -tailLen * 0.92,
+      tailSpread * 0.72, -tailLen
+    );
+    shape.bezierCurveTo(
+      tailSpread * 1.0, -tailLen * 0.72,
+      tailSpread * 0.55, -tailLen * 0.25,
+      0, 0
+    );
+
+    const geo = new THREE.ShapeGeometry(shape, 12);
+    normalizePlanarUVs(geo);
+    geo.computeVertexNormals();
     return geo;
   }
 
-  update(fish: FishState, showSpine: boolean, isSelected: boolean): void {
+  update(fish: FishState, showSpine: boolean, isSelected: boolean, waterColorHex: number): void {
     const geo = this.bodyMesh.geometry;
     const posAttr = geo.attributes['position'] as THREE.BufferAttribute;
+    const normAttr = geo.attributes['normal'] as THREE.BufferAttribute;
     const count = fish.spine.length;
 
     if (posAttr.count < count * 3) {
@@ -1026,15 +1365,9 @@ class FishMeshGroup {
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       const seg = fish.spine[i];
-
-      let profile: number;
-      if (t < 0.25) {
-        profile = Math.sin((t / 0.25) * (Math.PI / 2)) * 0.92 + 0.1;
-      } else {
-        profile = Math.cos(((t - 0.25) / 0.75) * (Math.PI / 2));
-      }
-      const halfW = profile * (fish.bodyWidth * 0.6) * fish.size;
-      const dorsalZ = profile * (fish.bodyWidth * 0.32) * fish.size;
+      const profile = this.getBodyProfile(t);
+      const halfW = profile * (fish.bodyWidth * 0.56) * fish.size;
+      const dorsalZ = profile * (fish.bodyWidth * 0.34) * fish.size;
 
       const angle = fish.spineAngles[i] ?? fish.heading;
       const perpX = -Math.sin(angle);
@@ -1047,83 +1380,154 @@ class FishMeshGroup {
       posAttr.setXYZ(li, seg.x + perpX * halfW, seg.y + perpY * halfW, 0);
       posAttr.setXYZ(ci, seg.x, seg.y, dorsalZ);
       posAttr.setXYZ(ri, seg.x - perpX * halfW, seg.y - perpY * halfW, 0);
+
+      // Update surface normals dynamically as fish turns
+      normAttr.setXYZ(li, perpX * 0.55, perpY * 0.55, 0.84);
+      normAttr.setXYZ(ci, 0, 0, 1.0);
+      normAttr.setXYZ(ri, -perpX * 0.55, -perpY * 0.55, 0.84);
     }
 
     posAttr.needsUpdate = true;
+    normAttr.needsUpdate = true;
     geo.computeBoundingSphere();
 
-    // Eyes update (lateral head position behind snout)
+    // Depth tint & translucency (deep koi take on subtle teal water veil)
+    this.waterTint.setHex(waterColorHex).lerp(new THREE.Color(0x0f5b66), 0.35);
+    this.tintColor.setHex(0xffffff).lerp(this.waterTint, fish.depth * 0.52);
+    const bodyMat = this.bodyMesh.material as THREE.MeshPhongMaterial;
+    bodyMat.color.copy(this.tintColor);
+    bodyMat.opacity = 1.0 - fish.depth * 0.24;
+
+    // Eyes nestled on snout flanks
     const headIdx = 1;
     const headPos = fish.spine[headIdx];
     const headAngle = fish.spineAngles[headIdx];
-    const eyeSpread = fish.bodyWidth * 0.38 * fish.size;
+    const eyeSpread = fish.bodyWidth * fish.size * 0.30;
+    const eyeZ = fish.bodyWidth * fish.size * 0.18;
     const headPerpX = -Math.sin(headAngle);
     const headPerpY = Math.cos(headAngle);
 
     this.leftEyeMesh.position.set(
       headPos.x + headPerpX * eyeSpread,
       headPos.y + headPerpY * eyeSpread,
-      0.015
+      eyeZ
     );
     this.rightEyeMesh.position.set(
       headPos.x - headPerpX * eyeSpread,
       headPos.y - headPerpY * eyeSpread,
-      0.015
+      eyeZ
     );
 
-    // Pectoral Fins
+    // Pectoral Fins at shoulder
     const shoulderIdx = 3;
     const shoulderPos = fish.spine[shoulderIdx];
     const shoulderAngle = fish.spineAngles[shoulderIdx];
-    const finFlutter = Math.sin(fish.tailPhase * 1.6) * 0.16;
+    const finFlutter = Math.sin(fish.tailPhase * 1.4) * 0.14;
+    const shoulderSpread = fish.bodyWidth * fish.size * 0.30;
+    const shPerpX = -Math.sin(shoulderAngle);
+    const shPerpY = Math.cos(shoulderAngle);
 
-    this.leftFinMesh.position.set(shoulderPos.x, shoulderPos.y, 0.01);
+    this.leftFinMesh.position.set(
+      shoulderPos.x + shPerpX * shoulderSpread,
+      shoulderPos.y + shPerpY * shoulderSpread,
+      0.004
+    );
     this.leftFinMesh.rotation.z = shoulderAngle - Math.PI / 2 + finFlutter;
 
-    this.rightFinMesh.position.set(shoulderPos.x, shoulderPos.y, 0.01);
+    this.rightFinMesh.position.set(
+      shoulderPos.x - shPerpX * shoulderSpread,
+      shoulderPos.y - shPerpY * shoulderSpread,
+      0.004
+    );
     this.rightFinMesh.rotation.z = shoulderAngle - Math.PI / 2 - finFlutter;
 
-    // Dorsal Fin along mid-back
-    const dorsalIdx = 5;
-    const dorsalPos = fish.spine[dorsalIdx];
-    const dorsalAngle = fish.spineAngles[dorsalIdx];
-    this.dorsalFinMesh.position.set(dorsalPos.x, dorsalPos.y, 0.02);
-    this.dorsalFinMesh.rotation.z = dorsalAngle - Math.PI / 2;
+    // Pelvic Fins at belly
+    const pelvicIdx = 7;
+    const pelvicPos = fish.spine[pelvicIdx];
+    const pelvicAngle = fish.spineAngles[pelvicIdx];
+    const pelSpread = fish.bodyWidth * fish.size * 0.20;
+    const pelPerpX = -Math.sin(pelvicAngle);
+    const pelPerpY = Math.cos(pelvicAngle);
 
-    // Tail Fin
+    this.leftPelvicMesh.position.set(
+      pelvicPos.x + pelPerpX * pelSpread,
+      pelvicPos.y + pelPerpY * pelSpread,
+      0.002
+    );
+    this.leftPelvicMesh.rotation.z = pelvicAngle - Math.PI / 2 - finFlutter * 0.6;
+
+    this.rightPelvicMesh.position.set(
+      pelvicPos.x - pelPerpX * pelSpread,
+      pelvicPos.y - pelPerpY * pelSpread,
+      0.002
+    );
+    this.rightPelvicMesh.rotation.z = pelvicAngle - Math.PI / 2 + finFlutter * 0.6;
+
+    // Dorsal Fin ribbon waving gently along spine 4..9
+    const dorsalAttr = this.dorsalFinMesh.geometry.attributes['position'] as THREE.BufferAttribute;
+    for (let i = 0; i < 6; i++) {
+      const idx = 4 + i;
+      const seg = fish.spine[idx];
+      const ang = fish.spineAngles[idx];
+      const sway = Math.sin(fish.tailPhase - i * 0.45) * fish.bodyWidth * fish.size * 0.14;
+      const px = -Math.sin(ang);
+      const py = Math.cos(ang);
+      const ridgeZ = this.getBodyProfile(idx / (count - 1)) * fish.bodyWidth * fish.size * 0.35;
+      dorsalAttr.setXYZ(i * 2, seg.x, seg.y, ridgeZ);
+      dorsalAttr.setXYZ(i * 2 + 1, seg.x + px * sway, seg.y + py * sway, ridgeZ + fish.bodyWidth * fish.size * 0.16);
+    }
+    dorsalAttr.needsUpdate = true;
+
+    // Tail Fin at caudal peduncle
     const tailIdx = count - 1;
     const tailPos = fish.spine[tailIdx];
     const tailAngle = fish.spineAngles[tailIdx];
-    this.tailFinMesh.position.set(tailPos.x, tailPos.y, 0.02);
-    this.tailFinMesh.rotation.z = tailAngle - Math.PI / 2;
+    const tailWag = Math.sin(fish.tailPhase - Math.PI * 2.3) * 0.22;
+    this.tailFinMesh.position.set(tailPos.x, tailPos.y, 0.005);
+    this.tailFinMesh.rotation.z = tailAngle - Math.PI / 2 + tailWag;
 
-    // Shadow
+    // Sync fin depth transparency with fish depth
+    const finOpacity = (1.0 - fish.depth * 0.35) * 0.78;
+    (this.leftFinMesh.material as THREE.MeshLambertMaterial).opacity = finOpacity;
+    (this.rightFinMesh.material as THREE.MeshLambertMaterial).opacity = finOpacity;
+    (this.leftPelvicMesh.material as THREE.MeshLambertMaterial).opacity = finOpacity * 0.85;
+    (this.rightPelvicMesh.material as THREE.MeshLambertMaterial).opacity = finOpacity * 0.85;
+    (this.tailFinMesh.material as THREE.MeshLambertMaterial).opacity = finOpacity * 1.05;
+    (this.dorsalFinMesh.material as THREE.MeshLambertMaterial).opacity = finOpacity * 0.72;
+
+    // Soft Gaussian shadow below fish
+    const midPos = fish.spine[5];
+    const shadowOffset = 0.025 + fish.depth * 0.035;
     this.shadowMesh.position.set(
-      fish.position.x + 0.03,
-      fish.position.y - 0.03,
-      -0.3 - fish.depth * 0.2
+      midPos.x + shadowOffset,
+      midPos.y - shadowOffset,
+      -0.38
     );
-    this.shadowMesh.rotation.z = fish.heading - Math.PI / 2;
+    this.shadowMesh.rotation.z = fish.spineAngles[4] ?? fish.heading;
+    const shadowScale = 1.0 + fish.depth * 0.25;
+    this.shadowMesh.scale.set(shadowScale, shadowScale, 1);
     (this.shadowMesh.material as THREE.MeshBasicMaterial).opacity =
-      0.35 * (1.0 - fish.depth * 0.4);
+      0.42 * (1.0 - fish.depth * 0.35);
 
-    // Selection ring
+    // Selection ring tracking center of fish
     this.selectionRingMesh.visible = isSelected;
     if (isSelected) {
-      this.selectionRingMesh.position.set(fish.position.x, fish.position.y, 0.02);
-      this.selectionRingMesh.rotation.z += 0.02;
+      this.selectionRingMesh.position.set(midPos.x, midPos.y, 0.01);
+      this.selectionRingMesh.rotation.z += 0.015;
     }
 
+    // Procedural Spine Debug View
     this.spineLineMesh.visible = showSpine;
     if (showSpine) {
       const lineAttr = this.spineLineMesh.geometry.attributes['position'] as THREE.BufferAttribute;
       for (let j = 0; j < count; j++) {
-        lineAttr.setXYZ(j, fish.spine[j].x, fish.spine[j].y, 0.03);
+        lineAttr.setXYZ(j, fish.spine[j].x, fish.spine[j].y, 0.035);
       }
       lineAttr.needsUpdate = true;
     }
 
-    this.group.position.z = 0.08 + (1 - fish.depth) * 0.28;
+    // Depth layer between pond bed (-0.5) and water surface (0.5)
+    this.group.position.z = 0.1 + (1 - fish.depth) * 0.28;
   }
 
   addToScene(scene: THREE.Scene): void {
@@ -1134,12 +1538,17 @@ class FishMeshGroup {
     scene.remove(this.group);
     this.bodyMesh.geometry.dispose();
     (this.bodyMesh.material as THREE.Material).dispose();
+    this.bodyTexture.dispose();
     this.shadowMesh.geometry.dispose();
     (this.shadowMesh.material as THREE.Material).dispose();
     this.leftFinMesh.geometry.dispose();
     (this.leftFinMesh.material as THREE.Material).dispose();
     this.rightFinMesh.geometry.dispose();
     (this.rightFinMesh.material as THREE.Material).dispose();
+    this.leftPelvicMesh.geometry.dispose();
+    (this.leftPelvicMesh.material as THREE.Material).dispose();
+    this.rightPelvicMesh.geometry.dispose();
+    (this.rightPelvicMesh.material as THREE.Material).dispose();
     this.tailFinMesh.geometry.dispose();
     (this.tailFinMesh.material as THREE.Material).dispose();
     this.dorsalFinMesh.geometry.dispose();
@@ -1154,5 +1563,3 @@ class FishMeshGroup {
     (this.spineLineMesh.material as THREE.Material).dispose();
   }
 }
-
-void SPINE_COUNT;

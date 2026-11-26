@@ -1,4 +1,4 @@
-import { useRef, useCallback, useState } from 'react';
+import { useRef, useCallback, useState, useEffect } from 'react';
 import { usePond } from '../hooks/usePond';
 import { usePondStore } from '../store/pondStore';
 import type { FishState } from '../types';
@@ -11,36 +11,37 @@ interface Props {
   onInteract?: () => void;
   selectedFishId: number | null;
   onFishSelected: (fish: FishState | null) => void;
+  onRegisterBeckon?: (beckonFn: (fishId: number) => void) => void;
 }
 
-export function PondCanvas({ mode, onInteract, selectedFishId, onFishSelected }: Props) {
+export function PondCanvas({
+  mode,
+  onInteract,
+  selectedFishId,
+  onFishSelected,
+  onRegisterBeckon,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [webglFailed] = useState(false);
+  const isDraggingRef = useRef(false);
+  const lastDragTimeRef = useRef(0);
+  const lastHoverCheckRef = useRef(0);
+  const [hoveringFish, setHoveringFish] = useState(false);
+
   const setHasUserGesture = usePondStore((s) => s.setHasUserGesture);
   const dismissHint = usePondStore((s) => s.dismissHint);
 
-  const { interactions } = usePond(
+  const { interactions, webglAvailable } = usePond(
     canvasRef as React.RefObject<HTMLCanvasElement>,
     onFishSelected,
     selectedFishId
   );
 
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent<HTMLCanvasElement>) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
-      e.preventDefault();
-      setHasUserGesture();
-      dismissHint();
-      onInteract?.();
+  useEffect(() => {
+    onRegisterBeckon?.(interactions.beckonFish);
+  }, [onRegisterBeckon, interactions.beckonFish]);
 
-      const { clientX: x, clientY: y } = e;
-
-      // Check if user clicked directly on a fish to inspect it
-      const clickedFish = interactions.selectFishAt(x, y);
-      if (clickedFish) {
-        return;
-      }
-
+  const triggerModeAction = useCallback(
+    (x: number, y: number) => {
       switch (mode) {
         case 'attract':
           interactions.attractToPoint(x, y);
@@ -56,10 +57,72 @@ export function PondCanvas({ mode, onInteract, selectedFishId, onFishSelected }:
           break;
       }
     },
-    [mode, interactions, setHasUserGesture, dismissHint, onInteract]
+    [mode, interactions]
   );
 
-  if (webglFailed) {
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      setHasUserGesture();
+      dismissHint();
+      onInteract?.();
+
+      isDraggingRef.current = true;
+      lastDragTimeRef.current = performance.now();
+
+      const { clientX: x, clientY: y } = e;
+
+      // In Attract mode, clicking directly on a koi opens/focuses its Inspector card
+      if (mode === 'attract') {
+        const clickedFish = interactions.selectFishAt(x, y);
+        if (clickedFish) {
+          interactions.wakeRipple(x, y);
+          return;
+        }
+      }
+
+      triggerModeAction(x, y);
+    },
+    [mode, interactions, triggerModeAction, setHasUserGesture, dismissHint, onInteract]
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const now = performance.now();
+      const { clientX: x, clientY: y } = e;
+
+      if (isDraggingRef.current) {
+        const minInterval = mode === 'attract' ? 85 : 165;
+        if (now - lastDragTimeRef.current >= minInterval) {
+          lastDragTimeRef.current = now;
+          if (mode === 'attract') {
+            interactions.wakeRipple(x, y);
+          } else {
+            triggerModeAction(x, y);
+          }
+        }
+        return;
+      }
+
+      if (mode === 'attract' && e.pointerType === 'mouse') {
+        if (now - lastHoverCheckRef.current >= 70) {
+          lastHoverCheckRef.current = now;
+          const overFish = interactions.hasFishAt(x, y);
+          setHoveringFish(overFish);
+        }
+      } else if (hoveringFish) {
+        setHoveringFish(false);
+      }
+    },
+    [mode, interactions, triggerModeAction, hoveringFish]
+  );
+
+  const handlePointerUp = useCallback(() => {
+    isDraggingRef.current = false;
+  }, []);
+
+  if (!webglAvailable) {
     return (
       <div className="webgl-fallback" role="main">
         <div className="pond-icon" aria-hidden="true">和</div>
@@ -73,12 +136,19 @@ export function PondCanvas({ mode, onInteract, selectedFishId, onFishSelected }:
   }
 
   return (
-    <div className="pond-canvas-wrapper">
+    <div className={`pond-canvas-wrapper ${hoveringFish ? 'cursor-koi' : ''}`}>
       <canvas
         ref={canvasRef}
         className="pond-canvas"
         onPointerDown={handlePointerDown}
-        aria-label="Living Pond — click to interact with the koi fish"
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onPointerLeave={() => {
+          isDraggingRef.current = false;
+          setHoveringFish(false);
+        }}
+        aria-label="Living Pond — click or drag to interact with the koi fish"
         role="img"
         onContextMenu={(e) => e.preventDefault()}
       />

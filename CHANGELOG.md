@@ -2,6 +2,19 @@
 
 All notable changes to **Living Pond** are documented in this file.
 
+## [1.2.1] - Simulation Fidelity, Procedural Koi Rendering & Interactive Polish
+
+### Fixed
+- **Simulation Loop Freeze (`SimClock` / `usePond`):** Made `SimClock.resume()` idempotent and stopped calling `pause()`/`resume()` every animation frame so fixed-step integration runs smoothly at 60 Hz across focus and visibility changes.
+- **Target Expiration Mismatch (`steering`):** Updated `computeSteering` to evaluate target expiry against deterministic simulation time (`simTime`) instead of `performance.now() / 1000`, restoring reliable Attract, Feed, and Scatter responses.
+- **Broken Koi Silhouettes & Black Shadow Boxes (`fishFactory` / `PondRenderer`):** Initialized all 16 spine joints spaced cleanly along `-heading`, enforced anatomical joint-bend constraints in `updateSpine` for smooth S-curves without kinks, normalized `ShapeGeometry` UVs so pectoral/pelvic/tail fins render with feathered rays facing outward, recomputed dynamic vertex normals during turns, and replaced flat black shadow quads with soft Gaussian shadows.
+- **WebGL Fallback & Audio Unlock:** Surfaced reactive `webglAvailable` state to `PondCanvas` and wired first-gesture audio resumption when sound is enabled on load.
+
+### Improved
+- **Procedural Koi Markings & Pond Atmosphere:** Added per-fish 128×256 procedural UV textures (Kohaku, Showa, Yamabuki gold sheen, Shiro Utsuri, Asagi diamond reticulation, Tancho crimson crown), organic radial-veined lily pads, domain-warped water caustics, and sleek teardrop minnow schools.
+- **Interactive Controls & Live Telemetry:** Mode actions (`Feed`, `Scatter`, `Blossom`) now apply cleanly anywhere on the pond, pointer drag leaves gentle water wakes, hovering koi shows a `pointer` cursor in `Attract` mode, and `KoiInspector` updates speed/depth/state live (~10 Hz) with a variety color swatch and a **Beckon** button.
+- **Settings Enforcement:** Wired `reducedMotion` scaling and `visualQuality` DPR caps into the live simulation and render loops.
+
 ## [1.2.0] - Sculpted 3D Koi, Koi Inspector, Floating Blossoms & Procedural Synthesizer
 
 ### Added
